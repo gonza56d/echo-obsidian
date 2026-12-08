@@ -1,6 +1,6 @@
 ---
 type: delivery
-status: in-review
+status: merged
 env: both
 delivered: 2026-12-08
 tags: [perf, di, testing, ci]
@@ -22,10 +22,10 @@ Cleanup PR 1a after [[Suite report - where the time goes and which tests prove t
 - One wiring test in tests/unit/test_app.py (`test_job_thread_resolves_each_service_repository_and_api_client_once`): three unregistered classes resolve to the same instance inside one `background_request_context`, to a fresh one in the next. CLAUDE.md DI bullet updated.
 
 ## Azure
-- Task [26147](https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/26147) "BE: M7 - request-scope every service, repository and API client (suite cleanup PR 1a)" under US 25724, assigned to the user, In revision 2026-12-08 (comment with the PR + local run).
+- Task [26147](https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/26147) "BE: M7 - request-scope every service, repository and API client (suite cleanup PR 1a)" under US 25724, assigned to the user: In revision 2026-12-08 → **Closed 2026-12-08** (merged to dev).
 
 ## PRs
-- [#2816](https://github.com/taller-projects/echo-backend/pull/2816) → dev, OPEN 2026-12-08, commit `0c5cad36`, branch `26147/request-scope-bases`, worktree `.claude/worktrees/26147-request-scope-bases`. Reviewers Leo, Pedro, Gisel.
+- [#2816](https://github.com/taller-projects/echo-backend/pull/2816) → dev, **squash-MERGED 2026-12-08 `db093702`** (Pedro APPROVED on `0c5cad36`, CI green; merged by the user's ask while #2813 was still in review). Branch `26147/request-scope-bases` auto-deleted on GitHub; local worktree `.claude/worktrees/26147-request-scope-bases` still on disk.
 
 ## How it was measured
 - Spike: a pytest plugin setting `__scope__ = RequestScope` on the three bases before the app is built (same mechanism as the decorator). Same machine, same commit, 4 workers, unit + multitenancy: 983 → 815 worker-s (−17 %), wall 4:21 → 3:45, 9625 passed both ways; strategy family 277 → 119 s (−57 %); rest of the suite −1 % (its cost is DB + fixtures). Per route: GET /strategies/{id} 404 75 → 18 ms, list 81 → 24 ms; /users/me unchanged (DB-bound, 30-56 ms noise).
@@ -43,7 +43,8 @@ Cleanup PR 1a after [[Suite report - where the time goes and which tests prove t
 - Pyright diagnostics on those files are pre-existing (lines shifted).
 
 ## Pending
-- #2816 review + merge → Task 26147 Closed; watch the Azure test step time on the next dev build (expect ~−5 min).
+- Watch the Azure test step time on the first dev build with db093702 (expect ~−5 min vs the 22-23 min 3-worker runs); qa / main promotion follows the usual release PRs.
+- Remove the local worktree `.claude/worktrees/26147-request-scope-bases` from the main checkout.
 - PR 1b: strategy fixtures (module-scoped started plan) for the remaining 119 s; PR 2: mechanical dedup (clones, legacy system file, satellites).
 
 ## Related
