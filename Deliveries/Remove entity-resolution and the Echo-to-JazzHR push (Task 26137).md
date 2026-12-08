@@ -1,8 +1,8 @@
 ---
 type: delivery
-status: in-review
+status: merged
 env: both
-delivered:
+delivered: 2026-12-08
 tags: [refactor, jazzhr, outbox, entity-resolution, api-keys, security]
 prs:
   - "https://github.com/taller-projects/echo-backend/pull/2815"
@@ -18,11 +18,11 @@ prd: ""
 The per-service API keys work ([[Internal API keys per external service (Feature 26135)]]) found that `ENTITY_RESOLUTION_API_KEY` would be a key for a dead service: the data team retired entity-resolution and jazz-client on 2026-10-12 (infra `f74359bc1`, `applications/_retired/`), neither host answers, and prod shows the Echo-to-JazzHR push was never live. Instead of a key, the push goes: the entity-resolution client, the outbox `jazz_hr` delivery handlers, the legacy apply route and the `JazzApplicationLinkStash` model. **Every Jazz id and the Jazz read side stay** (Pedro, Slack 2026-12-08: "ya murió Jazz PERO no hay que eliminar los external_ids ni nada de eso, sigue viva la integración de Marcelo Busico" = the Google-Sheets interview scheduler, `internal_interview_scheduler.py`, "La tool de Marcelo").
 
 ## Azure / docs
-- Task [26137](https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/26137) under Feature [26135](https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/26135) (pentest Epic [23008](https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/23008)) — In revision 2026-12-08; comments 29506949 (decision + PR) and 29507109 (Pedro's rule, prod counts, table kept).
+- Task [26137](https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/26137) under Feature [26135](https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/26135) (pentest Epic [23008](https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/23008)) — **Closed 2026-12-08**; comments 29506949 (decision + PR), 29507109 (Pedro's rule, prod counts, table kept), 29507596 (merge). Feature moved to In development; its description now says 14 keys with row 15 struck through.
 - Backend doc `docs/internal-api-keys.md`: the key table is 14 rows now.
 
 ## PRs
-- [#2815](https://github.com/taller-projects/echo-backend/pull/2815) → dev — **OPEN** 2026-12-08 (`3ded7d62` the removal, `af896806` drops the migration again; reviewers Leo / Pedro / Gisel). 18 files, −2.8k lines. Full unit + multitenancy: 9597 passed (with the migration; its removal changes no test).
+- [#2815](https://github.com/taller-projects/echo-backend/pull/2815) → dev — **MERGED 2026-12-08 20:25Z, squash `43601d10`** (approved; `3ded7d62` the removal, `af896806` drops the migration again; branch auto-deleted). 18 files, −2.8k lines. Full unit + multitenancy: 9597 passed; CI green. Deploys to dev + kforce-dev on the next green build; rides the next qa/main releases.
 
 ## How
 - `app/services/talent_echo_service.py`: `EntityResolutionService`, `CandidateSyncData`, `CandidateSyncDataResponse` removed; only `RedFlagsService` remains. `ENTITY_RESOLUTION_API_URL` / `_API_KEY` leave `app/core/config.py`, `SERVICE_API_KEY_SETTINGS`, `.env.copy` and the conftest sentinels.
@@ -49,7 +49,7 @@ The per-service API keys work ([[Internal API keys per external service (Feature
 - Alembic against a bare pgvector container fails at the `on_auth_user_created` trigger migration: stub `CREATE SCHEMA auth; CREATE TABLE auth.users(id uuid primary key, email text, raw_user_meta_data jsonb, raw_app_meta_data jsonb); auth.jwt() / auth.uid()` first.
 
 ## Pending
-- [#2815](https://github.com/taller-projects/echo-backend/pull/2815) review + merge → Task 26137 Closed; then Task 26138 loads **14** variables.
+- Task 26138 in progress: dev loaded 2026-12-08 (rollout + logs verified clean); qa, staging, playground, prod, kforce-prod next.
 - Jazz read-side cleanup ticket (not created; user decides): the 16 stash-only `projob_…` ids, the orphan table, the Jazz columns, `internal_interview_scheduler` ("la tool de Marcelo") must still be alive or retired first.
 - Worktrees on disk: `.claude/worktrees/26136-api-keys-per-service` (merged), `26137-remove-entity-resolution` (branch of #2815), `26137-keep-stash-table` (same commits, branch `26137/keep-stash-table` never pushed).
 
