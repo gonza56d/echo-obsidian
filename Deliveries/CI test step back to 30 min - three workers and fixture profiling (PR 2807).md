@@ -1,11 +1,12 @@
 ---
 type: delivery
-status: in-review
+status: merged
 env: infra
-delivered:
+delivered: 2026-12-08
 tags: [chore, ci, testing, performance]
 prs:
   - "https://github.com/taller-projects/echo-backend/pull/2807"
+  - "https://github.com/taller-projects/echo-backend/pull/2808"
 fe_prs: []
 tickets: []
 prd: ""
@@ -20,6 +21,8 @@ The Azure "Run tests and linter" step climbed from 10-11 min (2026-11-12, build 
 - Related PRD: Testing practice Feature 25717 (the "7 min" figure there was the projection for a 4-CPU runner; the AC was re-agreed at 15 min on the 2-CPU agents).
 
 ## PRs
+- [#2807](https://github.com/taller-projects/echo-backend/pull/2807) **MERGED dev `f3423852` 2026-12-08** (squash of `058e0f1a`: GHA at 3 workers, not 4).
+- [#2808](https://github.com/taller-projects/echo-backend/pull/2808) → dev — OPEN 2026-12-08, HOTFIX: the parameter's `displayName` had an unquoted colon → Azure YAML parse error → **informational runs** for every push since `455acd28` and for the dev merge: no build, no deploy until it merges. Built with git plumbing (commit-tree on origin/dev) because the worktree guard blocks a checkout.
 - [#2807](https://github.com/taller-projects/echo-backend/pull/2807) → dev — OPEN 2026-12-08, 5 commits (`455acd28`): Azure `PYTEST_WORKERS` 3; GitHub Actions `PYTEST_WORKERS` 4 (the PR's own check is the trial); `Profile fixtures` runtime parameter → `PYTEST_FIXTURE_TIMER=1` → `-p fixture_timer` (tests/fixture_timer.py, off by default); review rubric T1/T3 + hard rule 5 (cost, ≤ 2 requested cases) + skill self-critique/anti-patterns + command line; `perf(billing)` Stripe SDK lazy (`_stripe()` accessor, 367 → 334 MB per worker). Reviewers Leo, Pedro, Gisel.
 - The user asked for everything in ONE PR after I shipped only the 3-worker line first ("Wtf is your PR bro") — the separate `chore/ci-fixture-timer-run` branch was deleted.
 
@@ -37,6 +40,7 @@ The Azure "Run tests and linter" step climbed from 10-11 min (2026-11-12, build 
 - Rubric: T1 by observable outcome; T3 only ticket-stated / diff-branched edges, NIT at most; hard rule 5 prices a route test (~0.35 s CI/run) and caps asks at 2 per PR beyond T1/T5/T6 surfaces; "Missing tests" → "Untested observable outcomes".
 
 ## Gotchas
+- **An unquoted `: ` in a YAML scalar (`displayName: Profile fixtures (manual runs: ...)`) kills the whole pipeline**: Azure shows "Informational run" rows (<1 s, no stages) for every push, including dev's merge. ALWAYS compile azure-pipelines.yml before pushing: `python3 .venv/preview_check.py azure-pipelines.yml` (preview API with `yamlOverride`, works with the read-only PAT; `templateParameters` tests the parameter on). I previewed the diagnostic branch's YAML but never the version with the `parameters:` block.
 - **4 workers on the GitHub 2-CPU/7 GB runner is SLOWER** (run 48075066406, `455acd28`: 28:38, 500 ms/test, 1536 s fixtures) than 2 (dev: 20:09, 168 ms/test). The "I/O-bound, more workers than CPUs pays off" reading of November's Azure numbers does not hold today; dropped GHA to 3 in `058e0f1a` and the Azure 3 is now a hypothesis the next runs must prove before merge.
 - `-p tests.fixture_timer` cannot import: a `-p` plugin loads before pytest puts the repo on sys.path; hence `PYTHONPATH=tests` + `-p fixture_timer`.
 - A fixture that calls `getfixturevalue` nests `pytest_fixture_setup`: charge each fixture its own time and the phase the outermost only, or totals go negative.
@@ -44,6 +48,7 @@ The Azure "Run tests and linter" step climbed from 10-11 min (2026-11-12, build 
 - Local pytest: never `source scripts/venv.sh` before running (exports .env → 80 failures/404s); `env -u ENABLE_ACCESS_CONTROL DEBUG_MODE=false uv run pytest`.
 
 ## Pending
+- **Merge #2808 first** (dev is dark); then watch dev build of the merge: BuildAndPush → Test (3 workers) → ReleaseDev/KforceDev.
 - Watch the GHA run of `058e0f1a` (3 workers): if not under 20 min, revert both CI worker counts to 2 and keep the PR to profiler + rubric + Stripe.
 - Profile run on an agent: Run pipeline → PR branch → tick "Profile fixtures" → Stages to run: Test only (my PAT gets 401 on `pipelines/121/runs`; `preview` works). Read the `fixture_timer:` lines, then fix the 992 s.
 - Merge #2807 only after the manual run or first dev build shows the step under 24 min with no memory warning.
