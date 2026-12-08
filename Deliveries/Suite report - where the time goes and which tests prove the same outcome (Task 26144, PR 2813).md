@@ -48,7 +48,7 @@ Follow-up of [[CI test step back to 30 min - three workers and fixture profiling
 
 ## Pending
 - Azure's own artifact after merge (or a manual run) to confirm the GHA ranking on the agents.
-- **Cleanup PR 1 (the lever): strategy modules** — module-scoped started plan (or rows seeded directly) + per-test deltas; number to beat 1,674 s. User's go needed.
+- **Cleanup PR 1a (the lever, found while starting PR 1): DI request scoping** → [[Request-scope every service, repository and API client (Task 26147, PR 2816)]] ([#2816](https://github.com/taller-projects/echo-backend/pull/2816) OPEN 2026-12-08; strategy family −57 %, suite −17 % local). PR 1b: strategy fixtures (module-scoped started plan) for the remaining 119 s.
 - Cleanup PR 2 (mechanical): clones → parametrize (100 tests), tests/system/test_relationship_type_on_read.py vs unit, satellite files merged; ~150-200 tests, < 1 min of step.
 - Cleanup PRs per top module (≥ 3), each quoting the harness line before/after and the tests retired.
 - Rebase on whichever of #2812 / #2813 merges second (adjacent lines in `.github/workflows/test.yml`).
