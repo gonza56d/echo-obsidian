@@ -1,8 +1,8 @@
 ---
 type: delivery
-status: in-review
+status: merged
 env: both
-delivered:
+delivered: 2026-12-08
 tags: [security, feature, config, api-keys, vault]
 prs:
   - "https://github.com/taller-projects/echo-backend/pull/2811"
@@ -22,14 +22,14 @@ Nico's analysis (2026-12-08, Claude doc https://claude.ai/artifact/Vtw2NCxvFAetK
 
 ## Azure / docs
 - Feature [26135](<https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/26135>) — child of pentest Epic [23008](<https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/23008>) (Willian's; he left the company, the user and I own infra PRs now). Carries the setting table, the rollout and the open infra questions.
-- Task [26136](<https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/26136>) — settings + fallback + every client, one PR (this note's PR). In revision.
+- Task [26136](<https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/26136>) — settings + fallback + every client, one PR (this note's PR). Closed 2026-12-08.
 - Task [26137](<https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/26137>) — entity-resolution decision.
 - Task [26138](<https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/26138>) — Vault: load the 15 variables in the 7 backend secrets with the shared value.
 - Task [26139](<https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/26139>) — remove the fallback and the outbound `ECHO_INTERNAL_API_KEY`.
 - Backend doc: `docs/internal-api-keys.md` (added in #2811 with `git add -f`).
 
 ## PRs
-- [#2811](https://github.com/taller-projects/echo-backend/pull/2811) → dev — OPEN 2026-12-08 (`fdc00bad`, reviewers Leo, Pedro, Gisel). Full unit + multitenancy: 9609 passed.
+- [#2811](https://github.com/taller-projects/echo-backend/pull/2811) → dev — **MERGED 2026-12-08** `1fa5169f` (Gisel approved). Full unit + multitenancy: 9609 passed. Deploys inert (fallback) to dev + kforce-dev; rides the next qa/main releases.
 
 ## How
 - `CredentialsSettings` (`app/core/config.py`): 15 `<X>_API_KEY` fields named after the `<X>_API_URL` they pair with, listed in `SERVICE_API_KEY_SETTINGS`; a `model_validator(mode="after")` fills an empty one from `ECHO_INTERNAL_API_KEY`.
@@ -52,7 +52,6 @@ Nico's analysis (2026-12-08, Claude doc https://claude.ai/artifact/Vtw2NCxvFAetK
 - `headers` on the `ExternalApiService` subclasses is a class attribute evaluated at import: monkeypatching a setting at test time does nothing, hence the conftest sentinels.
 
 ## Pending
-- #2811 review + merge → close Task 26136.
 - Task 26137: read `ENTITY_RESOLUTION_API_URL` in prod / kforce-prod Vault, check the jazz_hr row + `jazzhr-dead-letter-prod`.
 - Task 26138: who administers `vault-echo` now (Willian gone).
 - Task 26139 after 26138.
