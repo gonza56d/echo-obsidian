@@ -29,6 +29,13 @@ Follow-up of [[CI test step back to 30 min - three workers and fixture profiling
 - Tests: `tests/unit/test_suite_report.py` (7 cases, tmp_path tree + junit, no DB, 30 ms), after the `test_check_test_mocks.py` precedent.
 - First dry run on the whole tree (timings from 2 modules only): 411 clusters / 1,744 tests / 1,333 beyond one per cluster; unread 1,797 of 4,635 (1,113 no client call: jobs, dispatcher, strategies; 367 probe but no status; 333 parametrize-driven routes). Biggest: GET /roles 17 tests in 3 files, PATCH project role 13, POST project role 16 in 6 files.
 
+## First real report (GHA run 48101526837 of #2813, 9,767 tests, 4,812 worker-s, 3 workers) 2026-12-08
+- **Strategy family = the lever**: `test_strateg*` + `test_chat_action*` = 833 tests (8.5 %) and 1,674 s (35 %). Per test: plan 4.4 s, plan_decision 5.2 s, plan_choices 5.8 s, outcomes 7.9 s vs 0.35 s mean for the rest. Cause (local fixture_timer on test_strategy_outcomes.py): function-scoped `started` fixture = seed_strategy + `propose` (POST repropose + the whole plan-refresh job via `background_worker`/`run_worker_once`, `build_handlers` from the injector each time) + start, 0.57 s per test locally × ~8 on the agents; test_strategy_plan.py calls propose/run_jobs 82× for 76 tests, plan_decision 35/25, plan_choices 20/15; no module-scoped fixture in any of the six modules. Brought to the suite's mean: ~290 s instead of 1,674 → ~1,380 worker-s ≈ 7-8 min of the Azure step at 3 workers.
+- Top modules by seconds: strategy_plan 606, strategy_plan_decision 305, contacts 184 (473 tests), strategy_plan_choices 157, strategy_research 149, application_supersession 133, roles 126, talents 125, organizations 122, strategy_outcomes 118 (15 tests), strategy_detection 116, applications 102, export/proposal_export 102 (1.2 s/test), interviews 91, export/exports 70.
+- Slowest single tests (13-18 s) are the first test of a worker/module after a schema build: the process's fixed cost, not the test.
+- Clusters by route+status: 411 / 1,744 tests / 1,333 beyond one / 856 s. Read by hand: mostly distinct rules on one surface (bulk_track 38 tests, one rule each) → a reading list, not a delete list. Real redundancy came from two other signals: **structural clones** (vault/tmp/clones.py, AST with names/constants blanked, ≥ 6 lines): 66 groups / 166 tests / 100 spare (test_mentionable_users 23, test_relationship_state 13, test_contact_linkedin_search 5, commercial_signals ×4 files, color_tag+country_code filters, residence_countries); **legacy tests/system covered in unit**: test_relationship_type_on_read.py (30) vs tests/unit/test_relationship_state.py (same 31-line `test_dashboard_filters_by_state` in both); **satellite files**: roles_list_filters/roles, talent_list_limited/talents, edit_marks_permission/applications. 7 test names defined in two files.
+- Posted as a comment on #2813. Full report: vault/tmp/report.md in the worktree (733 lines), clusters_static.md, clones output.
+
 ## Decisions
 - Task, not PRD (user agreed 2026-12-08). Script marks candidates only; the cleanup PR decides which member stays (write-tests rules).
 - Cluster key = route + query parameter NAMES + statuses + error codes; payload keys deliberately not part of v1 (would fragment true duplicates); refine after the first real report.
@@ -40,7 +47,9 @@ Follow-up of [[CI test step back to 30 min - three workers and fixture profiling
 - `.pytest-junit-*.xml` written at the worktree root show up untracked; keep throwaways under `vault/tmp/`.
 
 ## Pending
-- First real report from the PR's own GHA run (`gh run download <id> -n test-results`) → PR comment; Azure's artifact after merge (or a manual run).
+- Azure's own artifact after merge (or a manual run) to confirm the GHA ranking on the agents.
+- **Cleanup PR 1 (the lever): strategy modules** — module-scoped started plan (or rows seeded directly) + per-test deltas; number to beat 1,674 s. User's go needed.
+- Cleanup PR 2 (mechanical): clones → parametrize (100 tests), tests/system/test_relationship_type_on_read.py vs unit, satellite files merged; ~150-200 tests, < 1 min of step.
 - Cleanup PRs per top module (≥ 3), each quoting the harness line before/after and the tests retired.
 - Rebase on whichever of #2812 / #2813 merges second (adjacent lines in `.github/workflows/test.yml`).
 - Refinements if the report asks for them: payload keys in the key, two-level helpers, imported helpers (tests/bearer.py etc.), job/dispatcher entry points.
