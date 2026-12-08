@@ -37,13 +37,14 @@ The Azure "Run tests and linter" step climbed from 10-11 min (2026-11-12, build 
 - Rubric: T1 by observable outcome; T3 only ticket-stated / diff-branched edges, NIT at most; hard rule 5 prices a route test (~0.35 s CI/run) and caps asks at 2 per PR beyond T1/T5/T6 surfaces; "Missing tests" → "Untested observable outcomes".
 
 ## Gotchas
+- **4 workers on the GitHub 2-CPU/7 GB runner is SLOWER** (run 48075066406, `455acd28`: 28:38, 500 ms/test, 1536 s fixtures) than 2 (dev: 20:09, 168 ms/test). The "I/O-bound, more workers than CPUs pays off" reading of November's Azure numbers does not hold today; dropped GHA to 3 in `058e0f1a` and the Azure 3 is now a hypothesis the next runs must prove before merge.
 - `-p tests.fixture_timer` cannot import: a `-p` plugin loads before pytest puts the repo on sys.path; hence `PYTHONPATH=tests` + `-p fixture_timer`.
 - A fixture that calls `getfixturevalue` nests `pytest_fixture_setup`: charge each fixture its own time and the phase the outermost only, or totals go negative.
 - The pipeline has `pr: none`: a branch run must be queued manually; for a non-dev branch only BuildAndPush/SecurityScan/Test/ReleaseDev exist (preview API), and ReleaseDev would release ungated → skip it.
 - Local pytest: never `source scripts/venv.sh` before running (exports .env → 80 failures/404s); `env -u ENABLE_ACCESS_CONTROL DEBUG_MODE=false uv run pytest`.
 
 ## Pending
-- Watch the PR's GitHub Actions run (4 workers on the 7 GB runner): if OOM or slower, drop to 3 there.
+- Watch the GHA run of `058e0f1a` (3 workers): if not under 20 min, revert both CI worker counts to 2 and keep the PR to profiler + rubric + Stripe.
 - Profile run on an agent: Run pipeline → PR branch → tick "Profile fixtures" → Stages to run: Test only (my PAT gets 401 on `pipelines/121/runs`; `preview` works). Read the `fixture_timer:` lines, then fix the 992 s.
 - Merge #2807 only after the manual run or first dev build shows the step under 24 min with no memory warning.
 - Later: trim the remaining eager imports if a profile shows them, agent resize request if still slow.
