@@ -1,0 +1,50 @@
+---
+type: delivery
+status: in-review
+env: infra
+delivered:
+tags: [chore, ci, testing, performance]
+prs:
+  - "https://github.com/taller-projects/echo-backend/pull/2807"
+fe_prs: []
+tickets: []
+prd: ""
+---
+
+# CI test step back to 30 min - three workers and fixture profiling (PR 2807)
+
+The Azure "Run tests and linter" step climbed from 10-11 min (2026-11-12, build 33157, 7833 tests, 4 workers) to 24-30 min (2026-12-04..07, builds 35505-35628, 9700 tests, 2 workers). Investigated 2026-12-08 at the user's request ("30 min again is crazy"): three causes stack, the biggest being Pedro's [#2786](https://github.com/taller-projects/echo-backend/pull/2786) pinning `PYTEST_WORKERS` 4 → 2 after four 0.7-1.1 GB workers pushed the 2-CPU agents to 95% memory (build 35426). The suite is I/O-bound, so workers beyond the CPU count paid off (4 on 2 CPUs ≈ 3.5x). [#2807](https://github.com/taller-projects/echo-backend/pull/2807) sets 3.
+
+## Azure / docs
+- No ticket. Pipeline: Snapshot Exploration def 121. Builds cited: 33157 (Nov 12, 11:34), 33983 (Nov 20, 15:40), 34860 (Nov 27, 22:17), 35624 (Dec 7, 29:38), 35426 (OOM, canceled).
+- Related PRD: Testing practice Feature 25717 (the "7 min" figure there was the projection for a 4-CPU runner; the AC was re-agreed at 15 min on the 2-CPU agents).
+
+## PRs
+- [#2807](https://github.com/taller-projects/echo-backend/pull/2807) → dev — OPEN 2026-12-08: `PYTEST_WORKERS: "3"` in azure-pipelines.yml, comment explains memory (not CPU) is the limit. Reviewers Leo, Pedro, Gisel.
+- Branch `chore/ci-fixture-timer-run` (NOT for merge, no PR): #2807 + `tests/fixture_timer.py` (opt-in `-p fixture_timer` via `PYTEST_FIXTURE_TIMER=1` in test.sh, PYTHONPATH=tests) + the env on in the YAML. To be queued manually on the pipeline with stages BuildAndPush / SecurityScan / ReleaseDev skipped (my PAT lacks Build execute: 401 on `pipelines/121/runs`; preview works).
+
+## How
+- Numbers (build 35624, Dec 7): 2401 s in the tests (247 ms each) + 992 s in fixture setup/teardown (103 ms per test; 9 ms on a laptop, 11x, while test bodies are 3.4x) = 3393 worker-seconds / 2 workers. GitHub Actions (private 2-core runner, 2 workers) same commit: 20 min, 168 ms/test. Harness resets are 27.6 s per run — not the problem.
+- Suite growth since 2026-11-19: `def test_` 3864 → 4644 (Pedro +495 strategies/chat_action, Leo +290, me −142). 60 merged PRs: 86 review bullets asking for a test/row (Leo 44, Pedro 33, me 6, Gisel 2); rubric T1 ("every branching condition") and T3 (generic None/0/max+1 checklist) drive it.
+- Per-worker memory: 367 MB after `import app.main` (3272 modules; stripe, boto3, numpy, PIL eager), 576 MB after create_app + openapi, 1.5 GB max RSS after a run (Linux 0.7-1.1 GB per Pedro). GC ≈ 9% of local wall (gen2 on that heap).
+- Agent `vm-ttit-shared-selfagentsdevops-001` is 20-25% slower than 002-006 on every build.
+
+## Decisions
+- Zero-cost path first (user, 2026-12-08): 3 workers now; agent resize (4 vCPU/16 GB, ≈ +$70/mo per VM, infra + cost sign-off; parallel-job license untouched) only if still needed. Only 5 of the last 200 builds waited > 5 min for an agent, so agent count is not the bottleneck.
+- The fixture profiler is a one-run diagnostic: nothing of it ships. Separate branch so #2807 stays a one-line change.
+- Review-rubric tweaks proposed, not applied: T1 by observable outcome, T3 only ticket-stated edges and never a BLOCKER, "Missing tests" capped at 2 per PR, anti-patterns for duplicate rows and generic checklists, a cost line (≈0.35 s CI per route test per run).
+
+## Gotchas
+- `-p tests.fixture_timer` cannot import: a `-p` plugin loads before pytest puts the repo on sys.path; hence `PYTHONPATH=tests` + `-p fixture_timer`.
+- A fixture that calls `getfixturevalue` nests `pytest_fixture_setup`: charge each fixture its own time and the phase the outermost only, or totals go negative.
+- The pipeline has `pr: none`: a branch run must be queued manually; for a non-dev branch only BuildAndPush/SecurityScan/Test/ReleaseDev exist (preview API), and ReleaseDev would release ungated → skip it.
+- Local pytest: never `source scripts/venv.sh` before running (exports .env → 80 failures/404s); `env -u ENABLE_ACCESS_CONTROL DEBUG_MODE=false uv run pytest`.
+
+## Pending
+- User queues the diagnostic run (Run pipeline → branch `chore/ci-fixture-timer-run` → only Test) or grants the PAT Build execute; read `fixture_timer:` lines in the step log.
+- Merge #2807 only if the manual run (or first dev build) comes in under 24 min with no memory warning.
+- Then: `gc.freeze()` after the app fixture, trim eager imports to fit 4 workers again, rubric edits, GHA `PYTEST_WORKERS=4` (7 GB runner), agent resize request if still slow.
+- Delete branch `chore/ci-fixture-timer-run` after the run.
+
+## Related
+- [[Map - Testing practice]] (if present) · Feature 25717 notes · [#2786](https://github.com/taller-projects/echo-backend/pull/2786)
