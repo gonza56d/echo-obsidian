@@ -1,0 +1,57 @@
+---
+type: delivery
+status: in-review
+env: both
+delivered:
+tags: [perf, testing, ci]
+prs:
+  - "https://github.com/taller-projects/echo-backend/pull/2818"
+fe_prs: []
+tickets:
+  - "https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/26177"
+  - "https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/26144"
+prd: "Testing practice Feature 25717 (US 25724 M7) - suite cleanup PR 1c"
+---
+
+# Clear the cached OpenAPI document per test module (Task 26177, PR 2818)
+
+Cleanup PR 1c after [[Request-scope every service, repository and API client (Task 26147, PR 2816)]]. The user asked me to queue the Azure Profile-fixtures run myself (2026-12-09) and then approved the PR ("Yes, go ahead").
+
+## What
+- After #2816 the Azure test step was 17.1-17.6 min (AC 15). The slowest setups were a module's first test at 8-15 s on both CIs, never locally. Profile build 35809 (queued by me via Chrome, Test stage only): ~405 worker-s (12.6 %) entering TestClients (`client` 249 s / 159, `internal_client` 75 s / 56, module-local clients ~82 s).
+- Root cause: `fastapi_pagination.add_pagination` (app/main.py:181-184) wraps the root app's lifespan; every `with TestClient(app)` runs it, and `_add_pagination(parent)` regenerates the whole OpenAPI document whenever `parent.openapi_schema` is cached. tests/unit/test_app.py serves `/openapi.json`, so every later module on that worker paid 1.8-2.1 s locally per client enter (2 ms before), 12-15 s on CI. Only the root app matters (mounted sub-apps' lifespans don't run). Production unaffected: the lifespan runs once, before any document exists.
+- Fix: autouse module fixture `openapi_schema_uncached` in tests/conftest.py (next to `init_db_state`), clears `app.openapi_schema` at the start of every module that uses the app.
+- Same PR: Leo's 8 round-2 nits on scripts/suite_report.py ([#2813](https://github.com/taller-projects/echo-backend/pull/2813)): every `*_client` but `redis_client` counts as a test client (+116 readable outcomes, unread 1,962 -> 1,846, 10 new clusters eyeballed), `in` only on status (not `error.code`), `total or 1`, `--tests` missing -> parser.error, test.sh artifact name, SKILL wording, pins (class row, `--root .`, missing/malformed/xunit2 junit, zero-seconds junit), `# Given`. Leo's xunit2 question answered: a testcase without `file` is a parser.error naming `junit_family = "xunit1"`. #2813's body fixed too (artifact `test-results-<attempt>`).
+
+## Azure
+- Task [26177](https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/26177) "BE: M7 - clear the cached OpenAPI schema between test modules (suite cleanup PR 1c)" under US 25724, assigned to the user, tag testing-practice: created 2026-12-09 In development -> In revision (PR comment posted).
+- Task [26144](https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/26144): comment that the nits ride on #2818; stays open until the top-3 cleanup PRs land.
+
+## PRs
+- [#2818](https://github.com/taller-projects/echo-backend/pull/2818) -> dev, OPEN 2026-12-09, reviewers Leo, Pedro, Gisel; assignee gonza-taller. Commits `36a07d43` perf(tests) conftest fixture, `99ed629d` chore(tests) report follow-ups. Worktree `.claude/worktrees/26177-clear-openapi-schema`, branch `26177/clear-openapi-schema-per-module` off dev `ff533c71`.
+
+## How it was measured
+- Local, same machine, 3 workers like Azure, `-p fixture_timer`: dev ff533c71 vs branch. Wall 5:43 -> 4:28; tests' own 709.2 s (73 ms) -> 621.6 s (64 ms); setup+teardown 252.4 -> 140.3 s; `module:client` setup 54.7 s / 159 -> below the top 25 (< 1.4 s); `internal_client` 19.7 -> 3.5 s; 9733 -> 9743 passed, 0 failed. Tests' own seconds drop too: some tests open a TestClient themselves.
+- Report pins checked against dev's script: module-client, code-substring, xunit2, tests-missing and the zero-seconds junit fail there; class / `--root .` / missing / malformed were fixed in round 1 and are now pinned.
+- Run scripts: scratchpad runsuite.sh (`PYTHONPATH=tests ... -n 3 --dist loadfile -p fixture_timer --junitxml`).
+
+## Decisions
+- Clear at module setup (autouse, like the per-module DB reset) rather than patching add_pagination or the app: test-only cost, production path untouched; a module that serves /openapi.json still builds the document itself.
+- No regression test for the timing (would be flaky); the fixture timer numbers in the PR are the proof.
+- Leo's client rule over a skill note: module-local clients are TestClients in this tree; sub-app clients (test_residence_countries admin_sub_app) spell routes relative to their app, same "caller not compared" caveat.
+
+## Gotchas
+- Worktree-isolated session: heredocs with many steps or JSON payloads get refused as "too complex"; Write to the scratchpad is blocked by worktree-guard -> scripts under `<worktree>/.claude/worktrees/tmp/` (gitignored), run with python3.
+- `uv run` from a worktree would build a new venv: call the main checkout's `.venv/bin/python -m pytest` directly with `env -u ENABLE_ACCESS_CONTROL DEBUG_MODE=false` and the copied .env.
+
+## Pending
+- Review on #2818, then squash-merge -> Task 26177 Closed.
+- First dev build after merge: Azure "Run tests and linter" step time + junit artifact report (expect 1.5-3 min less, ~15 min AC); post on Task 26177 and 26144.
+- Smaller items found on the way: autouse `_no_jobs_left_from_earlier_tests` (test_strategy_plan) could delete leftover plan jobs instead of running them (~8 % of that module); per-request tenant memo (19 `SELECT tenant` per plan job); agent 001 ~20 % slower.
+- 26144 stays open until the top-3 cleanup PRs (dedup PR 2: ~150-200 tests).
+- Remove leftover worktrees from the main checkout (26147-request-scope-bases; this one after merge).
+
+## Related
+- [[Suite report - where the time goes and which tests prove the same outcome (Task 26144, PR 2813)]]
+- [[Request-scope every service, repository and API client (Task 26147, PR 2816)]]
+- [[CI test step back to 30 min - three workers and fixture profiling (PR 2807)]]
