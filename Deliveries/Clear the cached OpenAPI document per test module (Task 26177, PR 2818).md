@@ -28,6 +28,7 @@ Cleanup PR 1c after [[Request-scope every service, repository and API client (Ta
 - Task [26144](https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/26144): comment that the nits ride on #2818; stays open until the top-3 cleanup PRs land.
 
 ## PRs
+- 2026-12-09: dev red since Pedro's #2814 (`54a85539`, merged with its own CI red): check_test_mocks rejects tests/unit/test_delegated_credentials.py:477 (monkeypatch of settings.LEGACY_INTERNAL_TENANT_ID, no reason); Azure 35820 skipped the tests. User: "fix it in the same PR" → merged dev into the branch (`de64c075`) + `# noqa: TID251 <reason>` (`2df58fef`), pushed without a local suite run (user: CI runs it). #2814's tests had never run in CI.
 - [#2818](https://github.com/taller-projects/echo-backend/pull/2818) -> dev, OPEN 2026-12-09, reviewers Leo, Pedro, Gisel; assignee gonza-taller. Commits `36a07d43` perf(tests) conftest fixture, `99ed629d` chore(tests) report follow-ups. Worktree `.claude/worktrees/26177-clear-openapi-schema`, branch `26177/clear-openapi-schema-per-module` off dev `ff533c71`.
 
 ## How it was measured
