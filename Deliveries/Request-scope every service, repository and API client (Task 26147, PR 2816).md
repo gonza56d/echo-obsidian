@@ -43,7 +43,7 @@ Cleanup PR 1a after [[Suite report - where the time goes and which tests prove t
 - Pyright diagnostics on those files are pre-existing (lines shifted).
 
 ## Pending
-- Watch the Azure test step time on the first dev build with db093702 (expect ~−5 min vs the 22-23 min 3-worker runs); qa / main promotion follows the usual release PRs.
+- ~~Watch the Azure test step time~~ **Measured 2026-12-09**: step 22.8 / 24.1 min (builds 35661 / 35693, agent 002, 3,827 / 4,065 worker-s) → 17.6 min (35727, agent 002, pytest 17:24, 2,234 s tests at 228 ms + 657 s setup/teardown = 2,891 worker-s) and 17.8 (35728, agent 003); agent 001 still 21.2 / 19.5 min (35782 / 35789). −24 % worker-s, ~5-6 min, as the spike estimated. AC 15 min → ~450 worker-s left at 3 workers. qa / main promotion follows the usual release PRs.
 - Remove the local worktree `.claude/worktrees/26147-request-scope-bases` from the main checkout.
 - PR 1b: strategy fixtures (module-scoped started plan) for the remaining 119 s; PR 2: mechanical dedup (clones, legacy system file, satellites).
 

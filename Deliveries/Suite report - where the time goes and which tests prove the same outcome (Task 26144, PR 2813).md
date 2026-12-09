@@ -1,6 +1,6 @@
 ---
 type: delivery
-status: in-review
+status: merged
 env: infra
 delivered: 2026-12-08
 tags: [feat, ci, testing, performance]
@@ -22,6 +22,7 @@ Follow-up of [[CI test step back to 30 min - three workers and fixture profiling
 
 ## PRs
 - [#2813](https://github.com/taller-projects/echo-backend/pull/2813) → dev — OPEN 2026-12-08, 2 commits on dev `0992ac40` (`23d639f1` script + test + docs, `e7fbb82d` CI artifact). Reviewers Leo, Pedro, Gisel. Overlaps [#2812](https://github.com/taller-projects/echo-backend/pull/2812) on the lines next to the GitHub `PYTEST_WORKERS` block.
+- **Squash-MERGED dev `ff533c71` 2026-12-09** (Leo APPROVED round 2 on e4070902, reproduced every fix on throwaway trees). Task 26144 → back to In development (stays open until the top-3 cleanup PRs land), comment 29514626. First dev build publishing `test-results-1`: Azure 35808.
 
 ## How
 - `scripts/suite_report.py junit.xml [--tests …] [--top N] [--clusters N] [--root …]`: junit `time` per row = setup+call+teardown (same definition as the harness line); parametrize rows summed per function; probes = `<…client>.<verb>(path, params=…)` incl. `self.client` and `client.request("PATCH", …)`; module string constants and local `url = …` resolved; f-string values → `{}`; query names kept, values dropped, `?<params>` when the dict is a variable; statuses from `status_code == N` / `in (…)` / `status.HTTP_NNN_…`; error codes from `["error"]["code"] == "x"`; one level of same-module helpers. Outcome key = (sorted probes, statuses, codes); unreadable route → counted as unread, not clustered.
@@ -53,6 +54,7 @@ Follow-up of [[CI test step back to 30 min - three workers and fixture profiling
 - `.pytest-junit-*.xml` written at the worktree root show up untracked; keep throwaways under `vault/tmp/`.
 
 ## Pending
+- **Leo round-2 nits (8), to ride on the first cleanup PR**: module-local clients (`reporting_client` 76 calls, `admin_client` 46, `read_client`, `partner_client`, `other_tenant_client`) unread since the allowlist → `name == "client" or name.endswith("_client") and not redis_client`; `in` on `error.code` records a substring as a code (keep `In` for status only); ZeroDivisionError when every junit time is 0 (`total or 1`); `--tests` missing path → `parser.error`; `scripts/test.sh` + PR body still say `test-results` (now `test-results-<attempt>` on Azure); SKILL says "no `==` on a status" but `in` counts too; pin class rows in `_junit`, `--root .`, missing/malformed junit (`..._exits_2_when_...`); `# Given` missing in `test_suite_report_ranks_modules_and_clusters_same_outcome_tests`. Question: xunit2 junit (no `file`) falls back to guessing the path → `parser.error` instead?
 - Azure's own artifact after merge (or a manual run) to confirm the GHA ranking on the agents.
 - **Cleanup PR 1a (the lever, found while starting PR 1): DI request scoping** → [[Request-scope every service, repository and API client (Task 26147, PR 2816)]] ([#2816](https://github.com/taller-projects/echo-backend/pull/2816) OPEN 2026-12-08; strategy family −57 %, suite −17 % local). PR 1b: strategy fixtures (module-scoped started plan) for the remaining 119 s.
 - Cleanup PR 2 (mechanical): clones → parametrize (100 tests), tests/system/test_relationship_type_on_read.py vs unit, satellite files merged; ~150-200 tests, < 1 min of step.
