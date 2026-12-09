@@ -1,8 +1,8 @@
 ---
 type: delivery
-status: in-review
+status: merged
 env: both
-delivered:
+delivered: 2026-12-09
 tags: [perf, testing, ci]
 prs:
   - "https://github.com/taller-projects/echo-backend/pull/2818"
@@ -28,6 +28,7 @@ Cleanup PR 1c after [[Request-scope every service, repository and API client (Ta
 - Task [26144](https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/26144): comment that the nits ride on #2818; stays open until the top-3 cleanup PRs land.
 
 ## PRs
+- **Squash-MERGED dev `0c92a58b` 2026-12-09** (merged by the user after Leo's approval); Task 26177 Closed.
 - 2026-12-09: CI green on 2df58fef (GHA 9786 passed, pytest 13:44, setup/teardown 266 s vs 459 s on dev's last green run). Leo APPROVED (review 6267910853) with follow-ups; addressed in `79de57ae`: error.code compared any way but `==` a string -> test unread (`unread_code`), module-constant codes read, `_outcomes` split in two branches, `*_client` / `NOT_TEST_CLIENTS` note in skill + docstring, fixture docstring (mounted apps stay cached on purpose), reversed / code-in / code-parametrized rows. Pedro's #2817 merged first and rewrote line 477 (manual set + try/finally) -> merge `47a7e0e0` keeps dev's version; #2818 no longer touches test_delegated_credentials.py. Reply posted on the PR (Spanish, matching Leo).
 - 2026-12-09: dev red since Pedro's #2814 (`54a85539`, merged with its own CI red): check_test_mocks rejects tests/unit/test_delegated_credentials.py:477 (monkeypatch of settings.LEGACY_INTERNAL_TENANT_ID, no reason); Azure 35820 skipped the tests. User: "fix it in the same PR" → merged dev into the branch (`de64c075`) + `# noqa: TID251 <reason>` (`2df58fef`), pushed without a local suite run (user: CI runs it). #2814's tests had never run in CI.
 - [#2818](https://github.com/taller-projects/echo-backend/pull/2818) -> dev, OPEN 2026-12-09, reviewers Leo, Pedro, Gisel; assignee gonza-taller. Commits `36a07d43` perf(tests) conftest fixture, `99ed629d` chore(tests) report follow-ups. Worktree `.claude/worktrees/26177-clear-openapi-schema`, branch `26177/clear-openapi-schema-per-module` off dev `ff533c71`.
@@ -47,8 +48,8 @@ Cleanup PR 1c after [[Request-scope every service, repository and API client (Ta
 - `uv run` from a worktree would build a new venv: call the main checkout's `.venv/bin/python -m pytest` directly with `env -u ENABLE_ACCESS_CONTROL DEBUG_MODE=false` and the copied .env.
 
 ## Pending
+- **Measured 2026-12-09**: Azure, same agent (002), dev builds: 35808 (before, ff533c71) vs 35841 (#2818 merged, 0c92a58b). 'Run tests and linter' step 17.1 -> 15.7 min; pytest 16:51 -> 15:21; setup + teardown 685 -> 448 s (-35 %); tests' own 2,070 -> 2,086 s (212 ms each, ~100 more tests); worker-s 2,755 -> 2,534 (-8 %). Tests taking 8 s or more (a module's first-test setup spikes): 31 / 373 s -> 7 / 93 s; two of the seven are the OpenAPI docs test itself. 9814 passed. Still ~0.7 min over the 15-min AC on agent 002; agent 001 runs ~20 % slower (35836: 20.1 min before the fix).
 - Follow-up with Pedro (Leo's suggestion): one `legacy_shim_armed` fixture in tests/conftest.py for the four sites that arm LEGACY_INTERNAL_TENANT_ID (test_internal_auth_shim.py:25, test_users.py:1718, test_public_api_endpoints.py:410, test_delegated_credentials.py), visible `noqa` instead of setattr that dodges the regex; set ECHO_INTERNAL_API_KEY in that row.
-- Review on #2818, then squash-merge -> Task 26177 Closed.
 - First dev build after merge: Azure "Run tests and linter" step time + junit artifact report (expect 1.5-3 min less, ~15 min AC); post on Task 26177 and 26144.
 - Smaller items found on the way: autouse `_no_jobs_left_from_earlier_tests` (test_strategy_plan) could delete leftover plan jobs instead of running them (~8 % of that module); per-request tenant memo (19 `SELECT tenant` per plan job); agent 001 ~20 % slower.
 - 26144 stays open until the top-3 cleanup PRs (dedup PR 2: ~150-200 tests).
