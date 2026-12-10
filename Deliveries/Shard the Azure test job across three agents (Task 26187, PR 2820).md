@@ -34,6 +34,7 @@ Cleanup PR 1d after [[Clear the cached OpenAPI document per test module (Task 26
 - Gisel's own check in the review: partition 273/273, only test_test_shards.py unweighted, tests/multitenancy/base.py an inert key, folded LinkedIn/CRM rows covered by the remaining ones.
 
 ## How it was measured
+- **First dev build after the merge (b56c5633, 2026-12-10)**: Azure build 35912: Test stage wall 7.3 min (was 15.6 on agent 002 / 20.1 on agent 001 at build 35844); jobs 7.2 / 6.6 / 6.6 min on agents 004 / 003 / 002 (Run tests 6.9 / 6.4 / 6.3 min), no queue wait, lint + mock check on shard 1 only. Posted on Task 26187.
 - Plan at the committed weights: 840 / 840 / 840 worker-s (96 / 88 / 88 modules), union 272, none twice; 2 shards 1,260 each. Expected per shard: ~280 s + ~80 s fixed ≈ 6 min.
 - Local shard 3 of 3 through the PYTEST_SHARD path (4 workers): 3,366 passed, 1 skipped, 4 xfailed in 81 s.
 - YAML compiled through the pipelines preview API (121, previewRun + yamlOverride) with testShards 3 and 2 before the push (`vault/tmp/preview_yaml.py` in the worktree).
@@ -52,7 +53,6 @@ Cleanup PR 1d after [[Clear the cached OpenAPI document per test module (Task 26
 - `uv run` from a worktree would build a new venv: use the main checkout's `.venv/bin/python` with the copied .env and `DEBUG_MODE=false`.
 
 ## Pending
-- First dev build after the merge (b56c5633): see Measured below once the watcher (`vault/tmp/build_watch.py b56c5633`) reports.
 - If the shards drift: `python scripts/test_shards.py --refresh test-results-*/junit.xml` from the artifacts, commit the JSON.
 - Sentry repr processor PR (actionable #4); the 80 s before the first test (collection + app import per worker); strategy family shared Given (per-test `propose` runs the plan job, ~0.4 s/item).
 - Remove the worktree after merge.
