@@ -26,7 +26,11 @@ Cleanup PR 1d after [[Clear the cached OpenAPI document per test module (Task 26
 - Task [26187](https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/26187) "BE: M7 - shard the Azure test job across three agents (suite cleanup PR 1d)" under US 25724, assigned to the user, tag testing-practice: created 2026-12-10 In development -> In revision with the PR link and a comment.
 
 ## PRs
-- [#2820](https://github.com/taller-projects/echo-backend/pull/2820) -> dev, OPEN 2026-12-10, reviewers Leo, Pedro, Gisel; assignee gonza-taller. Commits `29951867` chore(ci) sharding, `3193abac` test(contacts) fold. Worktree `.claude/worktrees/shard-test-job`, branch `26187/shard-test-job` off dev `c74bc217`.
+- [#2820](https://github.com/taller-projects/echo-backend/pull/2820) -> dev, OPEN 2026-12-10, reviewers Leo, Pedro, Gisel; assignee gonza-taller. Commits `29951867` chore(ci) sharding, `3193abac` test(contacts) fold, `a2b4a1c6` fix(ci) review round 1. Worktree `.claude/worktrees/shard-test-job`, branch `26187/shard-test-job` off dev `c74bc217`.
+
+## Review
+- Round 1, 2026-12-10, Gisel CHANGES REQUESTED (review 6282779231). **Blocker**: the pipeline runs `sh scripts/test.sh`, so the `#!/bin/bash -e` shebang is inert: a failing `test_shards.py` left MODULES empty, pytest fell back to testpaths and every shard would run the whole suite green (~16 min each). Fixed in `a2b4a1c6`: `|| exit 1` + empty-list guard, checked under sh with 9/3 and a broken JSON. Nits all taken: `--plan 0` usage error, stale comments (test.sh header, suite_report.py artifact name), tests drive every job through `main("i/N")` and pin the LPT split for 1/2/3 shards (round-robin and `index < count` mutants die), `--root` anchored on `Path(__file__)`, check_test_mocks + lint as their own steps on shard 1 only (`condition: eq(variables['System.JobPositionInPhase'], '1')`, test step renamed "Run tests"), docstrings. Questions answered on the PR: agents 001-006 are separate VMs (nproc 2 each), PAT can't read the pool, a missing free agent queues the shard rather than failing; 1/1 path run locally through test.sh: 9841 passed, 1 skipped, 21 xfailed in 5:28 on 4 workers, exit 0.
+- Gisel's own check in the review: partition 273/273, only test_test_shards.py unweighted, tests/multitenancy/base.py an inert key, folded LinkedIn/CRM rows covered by the remaining ones.
 
 ## How it was measured
 - Plan at the committed weights: 840 / 840 / 840 worker-s (96 / 88 / 88 modules), union 272, none twice; 2 shards 1,260 each. Expected per shard: ~280 s + ~80 s fixed ≈ 6 min.
@@ -41,6 +45,7 @@ Cleanup PR 1d after [[Clear the cached OpenAPI document per test module (Task 26
 - Sentry local-variable serialization on captured exceptions (67 events/run, ~0.4 s each; `add_global_repr_processor` for FastAPI route objects cut it 79 % in a spike) left as a separate small PR (actionable #4), noted on the Task.
 
 ## Gotchas
+- Azure runs the scripts with `sh`, never bash: a shebang's `-e` does nothing there; every step that must stop on error needs its own `|| exit 1`.
 - Worktree isolation hook refuses any Bash heredoc whose text contains "git" (even "GitHub"), `timeout 90 git push`, and `git diff --stat` chained after a python heredoc: write scripts with the Write tool under `<worktree>/vault/tmp/` and run them; plain `git push -u origin <branch>` over SSH works (github-taller alias).
 - The first local shard run collected 0 tests: a `$(...)` module list passed through a zsh `Bash` call with `-W ignore` before the paths; under `bash -c` with the list unquoted it collected 3,371. test.sh runs under sh, so the unquoted `$MODULES` is right there.
 - `uv run` from a worktree would build a new venv: use the main checkout's `.venv/bin/python` with the copied .env and `DEBUG_MODE=false`.
