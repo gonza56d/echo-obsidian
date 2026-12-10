@@ -1,8 +1,8 @@
 ---
 type: delivery
-status: in-review
+status: merged
 env: both
-delivered:
+delivered: 2026-12-10
 tags: [perf, testing, ci]
 prs:
   - "https://github.com/taller-projects/echo-backend/pull/2821"
@@ -30,6 +30,7 @@ Follow-up of [[Shard the Azure test job across three agents (Task 26187, PR 2820
 - Task [26189](https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/26189) "BE: M7 - run the Azure test job as four shards (suite cleanup PR 1e)" under US 25724, assigned to the user, tag testing-practice: created 2026-12-10 In development -> In revision with the PR hyperlink and a comment.
 
 ## PRs
+- **Squash-MERGED dev `433bb351` 2026-12-10** (Gisel + Leo APPROVED 9b02d708; merged by me on the user's word); Task 26189 Closed (dev = Closed). GHA test and lint green in 16m56s.
 - [#2821](https://github.com/taller-projects/echo-backend/pull/2821) -> dev, OPEN 2026-12-10, reviewers Leo, Pedro, Gisel; assignee gonza-taller. Commit `9b02d708`. Worktree `.claude/worktrees/four-test-shards`, branch `26189/four-test-shards` off dev `b56c5633`.
 
 ## How it was checked
@@ -42,7 +43,7 @@ Follow-up of [[Shard the Azure test job across three agents (Task 26187, PR 2820
 - The Azure PAT gets 401 on `distributedtask/resourceusage` and `distributedtask/pools`; build timelines (`workerName` per Job record) are the only readable source of agent usage.
 
 ## Pending
-- Measure the first dev build after the merge; record the stage time here and on Task 26189, then close it (dev = Closed).
+- Measure the first dev build after the merge (433bb351); record the stage time here and on Task 26189.
 - If the shards drift: `python scripts/test_shards.py --refresh test-results-*/junit.xml` from the four artifacts.
 - Still open from the parent note: Sentry repr processor PR (actionable #4); the 80 s before the first test.
 
