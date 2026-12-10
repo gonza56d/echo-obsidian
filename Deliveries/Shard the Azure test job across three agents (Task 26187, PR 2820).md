@@ -1,8 +1,8 @@
 ---
 type: delivery
-status: in-review
+status: merged
 env: both
-delivered:
+delivered: 2026-12-10
 tags: [perf, testing, ci]
 prs:
   - "https://github.com/taller-projects/echo-backend/pull/2820"
@@ -26,6 +26,7 @@ Cleanup PR 1d after [[Clear the cached OpenAPI document per test module (Task 26
 - Task [26187](https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/26187) "BE: M7 - shard the Azure test job across three agents (suite cleanup PR 1d)" under US 25724, assigned to the user, tag testing-practice: created 2026-12-10 In development -> In revision with the PR link and a comment.
 
 ## PRs
+- **Squash-MERGED dev `b56c5633` 2026-12-10** (merged by me on the user's word after Gisel APPROVED a2b4a1c6 at 15:42Z); Task 26187 Closed (dev = Closed). Round 1 reply: https://github.com/taller-projects/echo-backend/pull/2820#issuecomment-7591408798
 - [#2820](https://github.com/taller-projects/echo-backend/pull/2820) -> dev, OPEN 2026-12-10, reviewers Leo, Pedro, Gisel; assignee gonza-taller. Commits `29951867` chore(ci) sharding, `3193abac` test(contacts) fold, `a2b4a1c6` fix(ci) review round 1. Worktree `.claude/worktrees/shard-test-job`, branch `26187/shard-test-job` off dev `c74bc217`.
 
 ## Review
@@ -51,7 +52,7 @@ Cleanup PR 1d after [[Clear the cached OpenAPI document per test module (Task 26
 - `uv run` from a worktree would build a new venv: use the main checkout's `.venv/bin/python` with the copied .env and `DEBUG_MODE=false`.
 
 ## Pending
-- First dev build after the merge: three Test jobs' wall times (expect ~6 min each) and the stage time; queue waits on the shared pool show there too. Post on Task 26187; close it on merge (dev = Closed).
+- First dev build after the merge (b56c5633): see Measured below once the watcher (`vault/tmp/build_watch.py b56c5633`) reports.
 - If the shards drift: `python scripts/test_shards.py --refresh test-results-*/junit.xml` from the artifacts, commit the JSON.
 - Sentry repr processor PR (actionable #4); the 80 s before the first test (collection + app import per worker); strategy family shared Given (per-test `propose` runs the plan job, ~0.4 s/item).
 - Remove the worktree after merge.
