@@ -34,6 +34,7 @@ Follow-up of [[Shard the Azure test job across three agents (Task 26187, PR 2820
 - [#2821](https://github.com/taller-projects/echo-backend/pull/2821) -> dev, OPEN 2026-12-10, reviewers Leo, Pedro, Gisel; assignee gonza-taller. Commit `9b02d708`. Worktree `.claude/worktrees/four-test-shards`, branch `26189/four-test-shards` off dev `b56c5633`.
 
 ## How it was checked
+- **First dev build after the merge (433bb351, 2026-12-10)**: Azure build 35946: Test stage wall 5.6 min (7.3 with three shards at 35912; 15.6 / 20.1 on one agent at 35844); jobs 5.0 / 5.0 / 5.5 / 5.3 min on agents 003 / 002 / 004 / 005 (Run tests 4.7 / 4.8 / 5.3 / 5.0 min), no queue wait, lint + mock check on shard 1 only. Posted on Task 26189.
 - YAML compiled through the pipelines preview API (121) with no parameter override (the new default) and with an explicit 4: `parallel: 4`.
 - `tests/unit/test_test_shards.py` 12 passed; `scripts/test_shards.py --plan 4` and `4/4` (75 modules).
 - To measure: the first dev build after the merge, Test stage's four jobs and agents (`vault/tmp/build_watch.py <sha>` in the worktree).
@@ -43,7 +44,6 @@ Follow-up of [[Shard the Azure test job across three agents (Task 26187, PR 2820
 - The Azure PAT gets 401 on `distributedtask/resourceusage` and `distributedtask/pools`; build timelines (`workerName` per Job record) are the only readable source of agent usage.
 
 ## Pending
-- Measure the first dev build after the merge (433bb351); record the stage time here and on Task 26189.
 - If the shards drift: `python scripts/test_shards.py --refresh test-results-*/junit.xml` from the four artifacts.
 - Still open from the parent note: Sentry repr processor PR (actionable #4); the 80 s before the first test.
 
