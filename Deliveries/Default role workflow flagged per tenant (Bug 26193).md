@@ -54,7 +54,7 @@ Pedro's bug (2026-12-11): a role created without `role_workflow_step_id` resolve
 - In the migration test, read `jobdiva.id` before the session commits (expired instance → DetachedInstanceError) and `delete(...).where(a, b)` is an AND, not an OR.
 
 ## Pending
-- Watch the dev build that deploys `d5febb29` (dev + kforce-dev) and that `alembic_version` on both reads `y33nvfrnkntn`.
+- (done 2026-12-11) dev deploy: Azure build 36075 green; dev + kforce-dev at `y33nvfrnkntn`, index present, 27 / 1 tenants with exactly one default each, every default has a Draft step; dev's Eteam → "JobDiva Job Status" (has a Draft step on dev).
 - Not yet on qa / main: rides the next release PRs (merge commit, never squash).
 - Prod check still pending (Pedro asked on the PR): does Eteam's "JobDiva Job Status" have a Draft step? With the Draft-first backfill the answer only decides WHICH workflow Eteam gets (JobDiva with a Draft step, the seeded one otherwise), never a 409. Post the result on #2828. The user ran it on kforce-prod by mistake (no rows): it must run on Taller prod (echo-prod). After the deploy: `SELECT name, is_default FROM role_workflow WHERE tenant_id = (SELECT id FROM tenant WHERE name = 'Eteam')`.
 - FE toggle for the default: no FE ticket; API-only for now (Pedro asked). Product call.
