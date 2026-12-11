@@ -131,6 +131,7 @@ Personal vault: one note per delivered feature/bugfix (echo-backend + echo-front
 - Open Jobs residuals (feature itself **SHIPPED**, US Closed): confirm Data-team notification + Pedro-review reply went out, post-deploy wipe sanity check, `ApplicationRepository` vector-value refactor → [[Open Jobs 1-5 matching (US 23640)]]
 
 ## 📌 Recent activity
+- 2026-12-11 — #2829 APPROVED by Pedro round 2 on `428a0f36` (all points resolved); two nits parked for the next PR on these files (SEMI_JOIN_PROBE redundant, measurement duplicated). Waiting on `test and lint`, then squash-merge.
 - 2026-12-11 — #2829 APPROVED by Pedro (round 1, no blockers); his follow-up measured on kforce-prod: `has_contact_interaction` as a bare EXISTS 47 s vs 5.1 s on the Bug 23638 SubPlan → excluded from the rewrite in `428a0f36` (+ `is_project_owner` row, kept-shape test, docstring, PR body); re-review requested.
 - 2026-12-11 — Task 26194 investigated (live kforce-prod incident, not a cleanup: every `is_contact_tracker=true` call 500 since 11-16), measured on kforce-prod, comment + PR link on the ticket (In revision); #2829 OPEN with the generic EXISTS fix, the index migration and 8 test rows.
 - 2026-12-11 — #2828 squash-merged dev `d5febb29` (Pedro approved, CI green); Bug 26193 Closed. Left: dev deploy check, the Taller-prod JobDiva steps answer for Pedro, release to qa / main.
