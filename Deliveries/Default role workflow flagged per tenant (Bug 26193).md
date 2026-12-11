@@ -5,6 +5,7 @@ env: taller
 delivered:
 tags: [bugfix, roles, role-workflow, migration]
 prs:
+  - "https://github.com/taller-projects/echo-backend/pull/2828"
   - "https://github.com/taller-projects/echo-backend/pull/2827"
 fe_prs: []
 tickets:
@@ -22,7 +23,8 @@ Pedro's bug (2026-12-11): a role created without `role_workflow_step_id` resolve
 - [Bug 25538](https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/25538) (FE, Flor, New since 2026-10-14): role status dropdown reads `items[0]` of GET /role-workflows; comment 29534670 points at the new `is_default`.
 
 ## PRs
-- [#2827](https://github.com/taller-projects/echo-backend/pull/2827) → dev — **OPEN** 2026-12-11, branch `26193/role_workflow_default`, commit `2b77fb4c`, reviewers Leo + Pedro + Gisel, assignee gonza-taller.
+- [#2828](https://github.com/taller-projects/echo-backend/pull/2828) → dev — **OPEN** 2026-12-11, branch `26193/role_workflow_default`, commit `2b77fb4c`, reviewers Leo + Pedro + Gisel, assignee gonza-taller.
+- [#2827](https://github.com/taller-projects/echo-backend/pull/2827) — CLOSED 2026-12-11, same commit: Pedro asked (Slack 13:17) to close it and open a new one to test a review automation; #2828 replaces it.
 - FE contract: read-only `is_default` on every role workflow response (list, by id, with-steps); `PATCH /role-workflows/{id}` accepts `is_default: true` (moves the default); new `error.code`s `role_workflow_default_missing` (409 on role creation) and `role_workflow_default_required` (409 on PATCH `is_default: false` / DELETE of the default). No FE PR; 25538 stays the FE's.
 
 ## How
@@ -48,7 +50,7 @@ Pedro's bug (2026-12-11): a role created without `role_workflow_step_id` resolve
 - In the migration test, read `jobdiva.id` before the session commits (expired instance → DetachedInstanceError) and `delete(...).where(a, b)` is an AND, not an OR.
 
 ## Pending
-- #2827 review (Leo, Pedro, Gisel) and CI; then close 26193.
+- #2828 review (Leo, Pedro, Gisel) and CI; then close 26193.
 - On the prod deploy: confirm Eteam's default is "JobDiva Job Status" (`SELECT name, is_default FROM role_workflow WHERE tenant_id = (SELECT id FROM tenant WHERE name = 'Eteam')`). Its steps have no Draft stage? Not checked: if JobDiva has no Draft step, Eteam's step-less creations answer 409 `role_workflow_default_missing` until a Draft step exists or the default is moved.
 - FE: Bug 25538 (per-role workflow in the status dropdown) still open; the FE may want a "default" toggle in a future role-workflow settings screen.
 
