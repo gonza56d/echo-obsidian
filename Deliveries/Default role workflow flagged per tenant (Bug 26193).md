@@ -23,7 +23,7 @@ Pedro's bug (2026-12-11): a role created without `role_workflow_step_id` resolve
 - [Bug 25538](https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/25538) (FE, Flor, New since 2026-10-14): role status dropdown reads `items[0]` of GET /role-workflows; comment 29534670 points at the new `is_default`.
 
 ## PRs
-- [#2828](https://github.com/taller-projects/echo-backend/pull/2828) → dev — **OPEN** 2026-12-11, branch `26193/role_workflow_default`, commit `2b77fb4c`, reviewers Leo + Pedro + Gisel, assignee gonza-taller.
+- [#2828](https://github.com/taller-projects/echo-backend/pull/2828) → dev — **OPEN** 2026-12-11, branch `26193/role_workflow_default`, reviewers Leo + Pedro + Gisel, assignee gonza-taller. Round 1 (Pedro, 2026-12-11 16:35Z, Changes requested: CI red, 53 setup errors in `test_candidate_email_templates.py`, the module fixture inserting a second default) fixed in `0b2f1e2c`; Pedro re-requested.
 - [#2827](https://github.com/taller-projects/echo-backend/pull/2827) — CLOSED 2026-12-11, same commit: Pedro asked (Slack 13:17) to close it and open a new one to test a review automation; #2828 replaces it.
 - FE contract: read-only `is_default` on every role workflow response (list, by id, with-steps); `PATCH /role-workflows/{id}` accepts `is_default: true` (moves the default); new `error.code`s `role_workflow_default_missing` (409 on role creation) and `role_workflow_default_required` (409 on PATCH `is_default: false` / DELETE of the default). No FE PR; 25538 stays the FE's.
 
@@ -35,6 +35,7 @@ Pedro's bug (2026-12-11): a role created without `role_workflow_step_id` resolve
 - Tests: `test_role_workflows.py` (+8 cases incl. the Eteam shape through `POST /projects/{id}/roles`), `test_migrations.py` (backfill + downgrade), conftest `mocked_role_workflow` flagged, factories' seed helper flags only when the tenant has no default, new `internal_client_for(tenant)` fixture.
 
 ## Decisions
+- **Round 1 (Pedro)**: `mocked_role_workflow` idempotent (reuses the tenant's default when `create_entity(Role)` seeded it first); backfill ranks `has Draft step` first (his suggestion; keeps the user's most-roles rule after it); `is_default: null` → 422 via a field validator (partial_model makes the field Optional); race on the index → retryable 409 `role_workflow_default_conflict` (PATCH) / plain-workflow retry (create), untested; DELETE guard in the statement (`delete_unless_default`); `RoleWorkflowDefaultRequiredError(ConflictError)`; seed commits workflow + steps once; ProjectService gets `RoleWorkflowService` and resolves the step before `_delete_unlocked_roles` / the team builder (v1 + v3). Dropped: the internal first-workflow test + `internal_client_for`, the duplicate PATCH row. Left out: `is_default` filter (no caller).
 - **Flag, not count** (Pedro's option 1) plus the **409 with a code** (option 2): both, because 27/54 dev tenants have zero workflows and a 500 there is as wrong as with two.
 - **Backfill rule: most roles, oldest on tie** — user: "make the migration required for the fill, I don't want temporary errors". Prod (user ran the queries): only Eteam differs from one workflow (seeded "Default Role Workflow" 2026-06-09, 5 roles; "JobDiva Job Status" 2026-07-08, 30 roles) → JobDiva. Bug 25538 said Eteam + Experis in October; Experis is back to one.
 - **First workflow becomes default, PATCH moves it** — user chose (a) + (b) after learning the FE has no role-workflow management UI (only three GETs in `src/services/roleWorkflows.ts`), so the PATCH is API-only for now.
@@ -42,6 +43,7 @@ Pedro's bug (2026-12-11): a role created without `role_workflow_step_id` resolve
 - The default cannot be unset or deleted (409 `role_workflow_default_required`): a tenant with workflows always has one; replace = POST new → PATCH is_default → DELETE old.
 
 ## Gotchas
+- A module-scoped baseline fixture that inserts a row under a new partial unique index breaks every module whose `create_entity` seeded the same row first (setup order differs per module): make the fixture reuse what is there. CI showed it in one module; Pedro listed eight more where the order could flip.
 - Sentry (90 d) has no NOT NULL hit on the route: the eight issues matching `role_workflow_step_id` are connection errors whose SQL text contains the column. Nobody created a role on Eteam through the API in that window.
 - Prod psql blocked off-network (Supabase IP allow-list, see memory); the user ran the two prod queries.
 - The full alembic chain does not run from an empty DB (an old revision renames `project_scope_enum`, which only exists on deployed DBs): local run = `tests.db_harness.build_schema(engine)` (create_all + DDL) and then `alembic stamp zvt37o1cab5q` / `upgrade head` / `downgrade -1` / `upgrade head` for this revision only. Migrations GRANT to `echo_backend`, `echo_worker`, `echo_dispatcher`, `authenticated`, `anon`, `postgres`: create them NOLOGIN first. `LEGACY_INTERNAL_TENANT_ID=` (empty) fails settings validation; leave it unset.
@@ -50,8 +52,9 @@ Pedro's bug (2026-12-11): a role created without `role_workflow_step_id` resolve
 - In the migration test, read `jobdiva.id` before the session commits (expired instance → DetachedInstanceError) and `delete(...).where(a, b)` is an AND, not an OR.
 
 ## Pending
-- #2828 review (Leo, Pedro, Gisel) and CI; then close 26193.
-- On the prod deploy: confirm Eteam's default is "JobDiva Job Status" (`SELECT name, is_default FROM role_workflow WHERE tenant_id = (SELECT id FROM tenant WHERE name = 'Eteam')`). Its steps have no Draft stage? Not checked: if JobDiva has no Draft step, Eteam's step-less creations answer 409 `role_workflow_default_missing` until a Draft step exists or the default is moved.
+- #2828 round 2 (Pedro re-requested after `0b2f1e2c`), Leo + Gisel, CI; then close 26193.
+- Prod check still pending (Pedro asked on the PR): does Eteam's "JobDiva Job Status" have a Draft step? With the Draft-first backfill the answer only decides WHICH workflow Eteam gets (JobDiva with a Draft step, the seeded one otherwise), never a 409. Post the result on #2828. After the deploy: `SELECT name, is_default FROM role_workflow WHERE tenant_id = (SELECT id FROM tenant WHERE name = 'Eteam')`.
+- FE toggle for the default: no FE ticket; API-only for now (Pedro asked). Product call.
 - FE: Bug 25538 (per-role workflow in the status dropdown) still open; the FE may want a "default" toggle in a future role-workflow settings screen.
 
 ## Related
