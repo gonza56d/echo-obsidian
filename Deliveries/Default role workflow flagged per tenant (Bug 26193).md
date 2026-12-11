@@ -23,7 +23,7 @@ Pedro's bug (2026-12-11): a role created without `role_workflow_step_id` resolve
 - [Bug 25538](https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/25538) (FE, Flor, New since 2026-10-14): role status dropdown reads `items[0]` of GET /role-workflows; comment 29534670 points at the new `is_default`.
 
 ## PRs
-- [#2828](https://github.com/taller-projects/echo-backend/pull/2828) → dev — **OPEN** 2026-12-11, branch `26193/role_workflow_default`, reviewers Leo + Pedro + Gisel, assignee gonza-taller. Round 1 (Pedro, 2026-12-11 16:35Z, Changes requested: CI red, 53 setup errors in `test_candidate_email_templates.py`, the module fixture inserting a second default) fixed in `0b2f1e2c`. Round 2 (Pedro, 13:56, Changes requested: my new `delete_unless_default` deleted by id alone, role_workflow has no RLS → another tenant's plain workflow deletable; nit: unknown id 204 instead of 404) fixed in `88531929`; Pedro re-requested.
+- [#2828](https://github.com/taller-projects/echo-backend/pull/2828) → dev — **OPEN** 2026-12-11, branch `26193/role_workflow_default`, reviewers Leo + Pedro + Gisel, assignee gonza-taller. Round 1 (Pedro, 2026-12-11 16:35Z, Changes requested: CI red, 53 setup errors in `test_candidate_email_templates.py`, the module fixture inserting a second default) fixed in `0b2f1e2c`. Round 2 (Pedro, 13:56, Changes requested: my new `delete_unless_default` deleted by id alone, role_workflow has no RLS → another tenant's plain workflow deletable; nit: unknown id 204 instead of 404) fixed in `88531929`. Round 3 (Pedro, 14:29: CI red, two alembic heads vs dev, `1jdj4myqdwqt` from Leo's chat artifacts #2824) fixed `a23f45bb` after merging origin/dev (`be6048ef`, no rebase: no force push); Pedro re-requested.
 - [#2827](https://github.com/taller-projects/echo-backend/pull/2827) — CLOSED 2026-12-11, same commit: Pedro asked (Slack 13:17) to close it and open a new one to test a review automation; #2828 replaces it.
 - FE contract: read-only `is_default` on every role workflow response (list, by id, with-steps); `PATCH /role-workflows/{id}` accepts `is_default: true` (moves the default); new `error.code`s `role_workflow_default_missing` (409 on role creation) and `role_workflow_default_required` (409 on PATCH `is_default: false` / DELETE of the default). No FE PR; 25538 stays the FE's.
 
@@ -43,6 +43,7 @@ Pedro's bug (2026-12-11): a role created without `role_workflow_step_id` resolve
 - The default cannot be unset or deleted (409 `role_workflow_default_required`): a tenant with workflows always has one; replace = POST new → PATCH is_default → DELETE old.
 
 ## Gotchas
+- Migration head clash the same day: Leo's #2823/#2824 landed on dev while #2828 was in review → two heads. Fix = merge origin/dev into the branch (never rebase a pushed branch) + `down_revision` to dev's head + `alembic heads`. Check `git log HEAD..origin/dev -- app/migrations/versions/` before every push of a PR with a migration.
 - A repository method that writes by id alone is a cross-tenant hole on any table without RLS (`role_workflow` has none): copy the tenant filter `TenantScopedRepository.delete` applies, and route the "nothing happened" path through the tenant-scoped `get` so the 404 survives. Pedro caught it in round 2; the fix I wrote for his round-1 race nit introduced it.
 - A module-scoped baseline fixture that inserts a row under a new partial unique index breaks every module whose `create_entity` seeded the same row first (setup order differs per module): make the fixture reuse what is there. CI showed it in one module; Pedro listed eight more where the order could flip.
 - Sentry (90 d) has no NOT NULL hit on the route: the eight issues matching `role_workflow_step_id` are connection errors whose SQL text contains the column. Nobody created a role on Eteam through the API in that window.
@@ -53,7 +54,7 @@ Pedro's bug (2026-12-11): a role created without `role_workflow_step_id` resolve
 - In the migration test, read `jobdiva.id` before the session commits (expired instance → DetachedInstanceError) and `delete(...).where(a, b)` is an AND, not an OR.
 
 ## Pending
-- #2828 round 3 (Pedro re-requested after `88531929`), Leo + Gisel, CI; then close 26193.
+- #2828 round 4 (Pedro re-requested after `a23f45bb`), Leo + Gisel, CI; then close 26193.
 - Prod check still pending (Pedro asked on the PR): does Eteam's "JobDiva Job Status" have a Draft step? With the Draft-first backfill the answer only decides WHICH workflow Eteam gets (JobDiva with a Draft step, the seeded one otherwise), never a 409. Post the result on #2828. The user ran it on kforce-prod by mistake (no rows): it must run on Taller prod (echo-prod). After the deploy: `SELECT name, is_default FROM role_workflow WHERE tenant_id = (SELECT id FROM tenant WHERE name = 'Eteam')`.
 - FE toggle for the default: no FE ticket; API-only for now (Pedro asked). Product call.
 - FE: Bug 25538 (per-role workflow in the status dropdown) still open; the FE may want a "default" toggle in a future role-workflow settings screen.
