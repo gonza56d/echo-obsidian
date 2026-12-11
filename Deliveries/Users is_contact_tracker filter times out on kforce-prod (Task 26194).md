@@ -1,8 +1,8 @@
 ---
 type: delivery
-status: in-review
+status: merged
 env: kforce
-delivered:
+delivered: 2026-12-11
 tags: [bugfix, performance, users, contacts, kforce, migration, hotfix]
 prs:
   - "https://github.com/taller-projects/echo-backend/pull/2829"
@@ -17,11 +17,11 @@ prd: ""
 Pedro's ticket (2026-12-11, assigned to me): `UserFilterBase.is_contact_tracker` fell back to fastapi-filter's equality and rendered `(EXISTS (SELECT * FROM contact_tracker WHERE tracked_by_id = user.id)) = true`, which Postgres runs as a SubPlan per user row instead of a semi-join, and `contact_tracker` had no index leading on `tracked_by_id`. The investigation showed it was a **live incident**: on kforce-prod every `GET /users?is_contact_tracker=true` (the contacts list's "tracked by" picker, `useFilterConfig.tsx`) returned 500 at the 20 s statement timeout since **2026-11-16**, 100-170 failures a day, 91 distinct users in 7 days, Sentry issue [7832092232](https://taller-wn.sentry.io/issues/7832092232/). Taller prod: same shape, p50 558 ms, all 200.
 
 ## Azure / docs
-- [Task 26194](https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/26194) — Pedro, 2026-12-11; **In revision**; comment 29536086 carries the full investigation (Loki numbers, kforce-prod plans, the fix plan), a second comment the PR link. Title left as Pedro wrote it.
+- [Task 26194](https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/26194) — Pedro, 2026-12-11; **Closed 2026-12-11** (merged to dev); comment 29536086 carries the full investigation (Loki numbers, kforce-prod plans, the fix plan), a second comment the PR link. Title left as Pedro wrote it.
 - Pedro's [#2826](https://github.com/taller-projects/echo-backend/pull/2826) (`chore/review-lessons`, OPEN) adds `docs/query-performance.md`, whose "Filters on EXISTS column properties" section is this exact pattern.
 
 ## PRs
-- [#2829](https://github.com/taller-projects/echo-backend/pull/2829) → dev **OPEN 2026-12-11** (branch `26194/users_exists_filter`, reviewers Leo + Pedro + Gisel): generic bare EXISTS branch + index migration + test rows. Round 1 **Pedro APPROVED** `8c3a8d50` (no blockers; follow-up: measure `has_contact_interaction`; nits: models.py comment, `is_project_owner` row, `/internal/users` in the body). Round-1 fixes `428a0f36`: **`has_contact_interaction` excluded from the rewrite** (measured regression, below), `is_project_owner` row + its own kept-shape test, docstring, body; **Pedro APPROVED again** `428a0f36` (round 2, all points resolved). Round-2 nits for a follow-up (not pushed, to keep the hotfix on this green CI): `SEMI_JOIN_PROBE` also matches the `= true` shape (the negative `EQUALITY_PROBE` assert is what distinguishes them) → drop it; the 47 s / 5.1 s measurement is duplicated in `filters.py` and `models.py` → keep it on `User.has_contact_interaction`, point from `_PROBED_PER_USER`. Hotfix: promote to qa and main after the dev check.
+- [#2829](https://github.com/taller-projects/echo-backend/pull/2829) → dev **SQUASH-MERGED 2026-12-11 `a2ace9b9`** (CI green on `428a0f36`) (branch `26194/users_exists_filter`, reviewers Leo + Pedro + Gisel): generic bare EXISTS branch + index migration + test rows. Round 1 **Pedro APPROVED** `8c3a8d50` (no blockers; follow-up: measure `has_contact_interaction`; nits: models.py comment, `is_project_owner` row, `/internal/users` in the body). Round-1 fixes `428a0f36`: **`has_contact_interaction` excluded from the rewrite** (measured regression, below), `is_project_owner` row + its own kept-shape test, docstring, body; **Pedro APPROVED again** `428a0f36` (round 2, all points resolved). Round-2 nits for a follow-up (not pushed, to keep the hotfix on this green CI): `SEMI_JOIN_PROBE` also matches the `= true` shape (the negative `EQUALITY_PROBE` assert is what distinguishes them) → drop it; the 47 s / 5.1 s measurement is duplicated in `filters.py` and `models.py` → keep it on `User.has_contact_interaction`, point from `_PROBED_PER_USER`. Hotfix: promote to qa and main after the dev check.
 
 ## How
 - `app/user/filters.py`: `UserFilterBase.filter` loops `filtering_fields`; for every boolean whose `User` attribute's `expression.element` is a SQLAlchemy `Exists` (`_exists_probe`) it emits `where(exists)` / `where(~exists)` and clears the field so the default equality never renders. Covers `is_contact_tracker` and 8 siblings (`is_member`, `is_project_owner`, `has_contact_interaction`, `is_contact_follower`, `is_placement_manager`, `is_account_manager`, `is_assessment_coordinator`, `is_interviewer`); plain columns and `is_jazz_user` (a BinaryExpression) untouched.
@@ -45,7 +45,7 @@ Pedro's ticket (2026-12-11, assigned to me): `UserFilterBase.is_contact_tracker`
 - Taller prod psql still blocked by the IP allow-list off VPN (EADDRNOTALLOWED); kforce-prod is not.
 
 ## Pending
-- Merge #2829 to dev once `test and lint` is green on `428a0f36` (Pedro approved both heads); close Task 26194 on merge.
+- Dev + kforce-dev deploy check (auto on green): `GET /users?is_contact_tracker=true` on kforce-dev answers 200.
 - Round-2 nits → the next PR touching `app/user/filters.py` / `tests/unit/test_users.py`: drop `SEMI_JOIN_PROBE` (keep `_exists_probes` + the negative `EQUALITY_PROBE` assert), dedupe the has_contact_interaction measurement (models.py keeps it, filters.py points at it).
 - `has_contact_interaction` count at 5.1 s on kforce-prod is its own problem (Bug 23638 shape), not in this PR.
 - Promote to qa and main as a hotfix (merge commit, not squash); watch the kforce-prod migration (CONCURRENTLY build on 1.47M rows under the 10 min timeout).
