@@ -21,7 +21,7 @@ Pedro's ticket (2026-12-11, assigned to me): `UserFilterBase.is_contact_tracker`
 - Pedro's [#2826](https://github.com/taller-projects/echo-backend/pull/2826) (`chore/review-lessons`, OPEN) adds `docs/query-performance.md`, whose "Filters on EXISTS column properties" section is this exact pattern.
 
 ## PRs
-- [#2829](https://github.com/taller-projects/echo-backend/pull/2829) → dev **OPEN 2026-12-11** (head `8c3a8d50`, branch `26194/users_exists_filter`, reviewers Leo + Pedro + Gisel): generic bare EXISTS branch + index migration + 8 test rows. Hotfix: promote to qa and main after the dev check.
+- [#2829](https://github.com/taller-projects/echo-backend/pull/2829) → dev **OPEN 2026-12-11** (branch `26194/users_exists_filter`, reviewers Leo + Pedro + Gisel): generic bare EXISTS branch + index migration + test rows. Round 1 **Pedro APPROVED** `8c3a8d50` (no blockers; follow-up: measure `has_contact_interaction`; nits: models.py comment, `is_project_owner` row, `/internal/users` in the body). Round-1 fixes `428a0f36`: **`has_contact_interaction` excluded from the rewrite** (measured regression, below), `is_project_owner` row + its own kept-shape test, docstring, body; re-review requested. Hotfix: promote to qa and main after the dev check.
 
 ## How
 - `app/user/filters.py`: `UserFilterBase.filter` loops `filtering_fields`; for every boolean whose `User` attribute's `expression.element` is a SQLAlchemy `Exists` (`_exists_probe`) it emits `where(exists)` / `where(~exists)` and clears the field so the default equality never renders. Covers `is_contact_tracker` and 8 siblings (`is_member`, `is_project_owner`, `has_contact_interaction`, `is_contact_follower`, `is_placement_manager`, `is_account_manager`, `is_assessment_coordinator`, `is_interviewer`); plain columns and `is_jazz_user` (a BinaryExpression) untouched.
@@ -33,6 +33,7 @@ Pedro's ticket (2026-12-11, assigned to me): `UserFilterBase.is_contact_tracker`
 - **Why 11-16**: nothing in release #2660 touched the query. The table grew +790k rows in October and +360k around 11-16; once the subquery no longer fit a 20 MB hash the planner fell back to the per-row SubPlan, probing the composite index on its non-leading column (cost 24k × 11,510 users).
 - **One generic branch, not nine special cases**: detection by the mapped expression (`attr.expression` is an `AnnotatedLabel`; its `.element` is the `Exists`).
 - **Plain btree, not partial**: `tracked_by_id` is nullable but the probe never matches NULL; kept it simple as Pedro asked.
+- **`has_contact_interaction` stays on `(EXISTS …) = true`** (`_PROBED_PER_USER` in `filters.py`): Pedro asked for the measure before main; kforce-prod count query 2026-12-11: equality 5.1 s (SubPlan probing `contact_interaction_created_by_id_idx` then `contact_last_interaction_id_idx` per user, the Bug 23638 shape) vs bare EXISTS **47 s** (Merge Semi Join over the tenant's 3.3M `contact_interaction` rows). A bare EXISTS is not always the better plan: a nested EXISTS tuned for per-user probes can lose it. `is_project_owner` bare EXISTS: 1.7 ms. Comment on `User.has_contact_interaction` records it.
 - Siblings' probed columns (`role.*_manager_id`, `contact_follower.follower_id`) left unindexed: no symptom, measure first.
 
 ## Gotchas
@@ -44,7 +45,8 @@ Pedro's ticket (2026-12-11, assigned to me): `UserFilterBase.is_contact_tracker`
 - Taller prod psql still blocked by the IP allow-list off VPN (EADDRNOTALLOWED); kforce-prod is not.
 
 ## Pending
-- Review + merge #2829 to dev; close Task 26194 on merge.
+- Pedro's re-review of `428a0f36` (approved `8c3a8d50`), merge #2829 to dev; close Task 26194 on merge.
+- `has_contact_interaction` count at 5.1 s on kforce-prod is its own problem (Bug 23638 shape), not in this PR.
 - Promote to qa and main as a hotfix (merge commit, not squash); watch the kforce-prod migration (CONCURRENTLY build on 1.47M rows under the 10 min timeout).
 - After deploy: Loki `{app="echo-backend-kforce-prod"} |= "app.access" |= "/users" |= "is_contact_tracker"` must show 200s; re-run the count-query EXPLAIN on kforce-prod with the index (the scratchpad script was `kforce_prod_26194_v2.sql`, gone with the session: plan B of the PR body).
 - Siblings: EXPLAIN `is_placement_manager` / `is_account_manager` on Taller prod (`role` has no index on those columns) if their latency moves.
