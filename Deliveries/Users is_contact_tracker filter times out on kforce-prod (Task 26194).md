@@ -1,0 +1,54 @@
+---
+type: delivery
+status: in-review
+env: kforce
+delivered:
+tags: [bugfix, performance, users, contacts, kforce, migration, hotfix]
+prs:
+  - "https://github.com/taller-projects/echo-backend/pull/2829"
+fe_prs: []
+tickets:
+  - "https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/26194"
+prd: ""
+---
+
+# Users is_contact_tracker filter times out on kforce-prod (Task 26194)
+
+Pedro's ticket (2026-12-11, assigned to me): `UserFilterBase.is_contact_tracker` fell back to fastapi-filter's equality and rendered `(EXISTS (SELECT * FROM contact_tracker WHERE tracked_by_id = user.id)) = true`, which Postgres runs as a SubPlan per user row instead of a semi-join, and `contact_tracker` had no index leading on `tracked_by_id`. The investigation showed it was a **live incident**: on kforce-prod every `GET /users?is_contact_tracker=true` (the contacts list's "tracked by" picker, `useFilterConfig.tsx`) returned 500 at the 20 s statement timeout since **2026-11-16**, 100-170 failures a day, 91 distinct users in 7 days, Sentry issue [7832092232](https://taller-wn.sentry.io/issues/7832092232/). Taller prod: same shape, p50 558 ms, all 200.
+
+## Azure / docs
+- [Task 26194](https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/26194) — Pedro, 2026-12-11; **In revision**; comment 29536086 carries the full investigation (Loki numbers, kforce-prod plans, the fix plan), a second comment the PR link. Title left as Pedro wrote it.
+- Pedro's [#2826](https://github.com/taller-projects/echo-backend/pull/2826) (`chore/review-lessons`, OPEN) adds `docs/query-performance.md`, whose "Filters on EXISTS column properties" section is this exact pattern.
+
+## PRs
+- [#2829](https://github.com/taller-projects/echo-backend/pull/2829) → dev **OPEN 2026-12-11** (head `8c3a8d50`, branch `26194/users_exists_filter`, reviewers Leo + Pedro + Gisel): generic bare EXISTS branch + index migration + 8 test rows. Hotfix: promote to qa and main after the dev check.
+
+## How
+- `app/user/filters.py`: `UserFilterBase.filter` loops `filtering_fields`; for every boolean whose `User` attribute's `expression.element` is a SQLAlchemy `Exists` (`_exists_probe`) it emits `where(exists)` / `where(~exists)` and clears the field so the default equality never renders. Covers `is_contact_tracker` and 8 siblings (`is_member`, `is_project_owner`, `has_contact_interaction`, `is_contact_follower`, `is_placement_manager`, `is_account_manager`, `is_assessment_coordinator`, `is_interviewer`); plain columns and `is_jazz_user` (a BinaryExpression) untouched.
+- `contact_tracker` model: `Index("idx_contact_tracker_tracked_by", "tracked_by_id")` mirrored in `__table_args__`; migration `na8g4sy9h9tu` (parent `y33nvfrnkntn`) builds it `CONCURRENTLY` in an autocommit block with the 10 min / no-lock timeouts copied from `8u0t3gg6f4h1`, invalid-index guard, `ANALYZE contact_tracker`.
+- Tests in `tests/unit/test_users.py`: `test_get_users_filters_by_is_contact_tracker` (true/false rows: listed users + the captured page and count SQL must match `SEMI_JOIN_PROBE` and never `EQUALITY_PROBE`) and `test_get_users_probes_every_exists_backed_criterion_as_a_semi_join` (6 sibling rows). `tracked_contacts_later` got a `tracked_by_id` argument.
+
+## Decisions
+- **Measured before coding** (read-only on kforce-prod, `[kforce-prod]` pg service added to `~/.pg_service.conf`, password in `~/.pgpass`; the kforce-prod pooler accepts this IP, unlike Taller prod): `contact_tracker` 1,467,273 rows / 437 MB / 681 distinct trackers, 11,510 users, `work_mem` 20 MB. Count query: current shape cancelled at 120 s; bare EXISTS 398 ms; NOT EXISTS 360 ms; current shape with `work_mem` 256 MB 415 ms (hashed SubPlan = the plan before 11-16). So the rewrite alone ends the incident; the index removes the remaining 437 MB seq scan.
+- **Why 11-16**: nothing in release #2660 touched the query. The table grew +790k rows in October and +360k around 11-16; once the subquery no longer fit a 20 MB hash the planner fell back to the per-row SubPlan, probing the composite index on its non-leading column (cost 24k × 11,510 users).
+- **One generic branch, not nine special cases**: detection by the mapped expression (`attr.expression` is an `AnnotatedLabel`; its `.element` is the `Exists`).
+- **Plain btree, not partial**: `tracked_by_id` is nullable but the probe never matches NULL; kept it simple as Pedro asked.
+- Siblings' probed columns (`role.*_manager_id`, `contact_follower.follower_id`) left unindexed: no symptom, measure first.
+
+## Gotchas
+- The request's SQL wraps the probe as `AND (EXISTS (...))` / `AND (NOT (EXISTS (...)))`: grouping parens, still a semi-join to Postgres; the test regex allows them.
+- A leftover `ContactTracker` row in the module breaks the `/users/me` contacts_count tests (they assert `== settings.SHARED_CONTACTS_COUNT_MIN` at baseline); seed trackers through the self-cleaning fixture.
+- `docs/query-performance.md` is not on dev yet (only on Pedro's `chore/review-lessons`).
+- A full `alembic upgrade head` from an empty Postgres dies early on the Supabase-only `auth.users` trigger; exercise a new migration by building the schema with `tests.db_harness.build_schema(engine)` **after `import app.main`** (else `contact_relationship` is missing), dropping the new object, `alembic stamp <parent>`, then `upgrade head` / `downgrade -1` / `upgrade head`.
+- `DROP DATABASE; CREATE DATABASE` in one `psql -c` fails (transaction block): two calls.
+- Taller prod psql still blocked by the IP allow-list off VPN (EADDRNOTALLOWED); kforce-prod is not.
+
+## Pending
+- Review + merge #2829 to dev; close Task 26194 on merge.
+- Promote to qa and main as a hotfix (merge commit, not squash); watch the kforce-prod migration (CONCURRENTLY build on 1.47M rows under the 10 min timeout).
+- After deploy: Loki `{app="echo-backend-kforce-prod"} |= "app.access" |= "/users" |= "is_contact_tracker"` must show 200s; re-run the count-query EXPLAIN on kforce-prod with the index (the scratchpad script was `kforce_prod_26194_v2.sql`, gone with the session: plan B of the PR body).
+- Siblings: EXPLAIN `is_placement_manager` / `is_account_manager` on Taller prod (`role` has no index on those columns) if their latency moves.
+
+## Related
+- [[Contact groups tracker filter hides child-only tracked contacts (Bug 25451)]] — flagged the missing `tracked_by_id` index in October.
+- [[Map - Kforce]] · [[Map - Observability & Reliability]]
