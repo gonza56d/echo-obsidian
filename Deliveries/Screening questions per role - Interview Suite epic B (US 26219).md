@@ -26,7 +26,7 @@ Pedro handed me the BE of **Screening questions** (epic B of the Interview Suite
 - FE: [US 26214](https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/26214) (Meli, In development, UI stored in the browser behind `SCREENING_QUESTIONS_ENABLED` until the BE lands). FE PRD: [Interview Suite PRD](https://app.notion.com/p/432aedca11f08176b55af215e76227b7).
 
 ## PRs
-- [#2859](https://github.com/taller-projects/echo-backend/pull/2859) → dev **OPEN 2026-12-16** `0550bc1f` (branch `26220/screening-questions-role`, reviewers Leo + Pedro + Gisel): migration + role CRUD + the switch. Task 26220.
+- [#2859](https://github.com/taller-projects/echo-backend/pull/2859) → dev **OPEN 2026-12-16** (branch `26220/screening-questions-role`, reviewers Leo + Pedro; Gisel not requestable, see Gotchas): migration + role CRUD + the switch. Task 26220. Round 1 **Pedro CHANGES REQUESTED** 2026-12-16 on `0550bc1f` (2 blockers: `PATCH {text: null}` → 500; PATCH/DELETE on an unknown role answered `screening_question_not_found`; nits: no lock between count and insert, duplicate ids in `/order` = `validation_error`, switch accepted by the create schemas, seed from the old JSONB when the same PATCH changes it, seeded text over the max length, unused `commit=True`, hard-coded 10, dict into `repo.update`, three test names vs rows, no other-role-same-tenant row; question: the gate). All fixed + pushed `d37b2cb6`, reply posted on the PR, Pedro re-requested. Full suite 10,398 passed locally.
 - PR 2 (Task 26221) and PR 3 (Task 26222): not started.
 - FE contract of PR 1 (for Meli): `GET/POST /roles/{role_id}/screening-questions`, `PATCH/DELETE .../{question_id}`, `PUT .../order` (`{"ids": [...]}`, every active id once); question shape `id, text, example_answer, source (ai|manual), position, created_at, updated_at`; `uses_screening_questions` on every role response and on the role PATCH (the only way to flip it); 422 codes `too_many_questions`, `question_order_mismatch`; 404 `role_not_found` / `screening_question_not_found`; reads `roles.view`, writes `roles.edit` or `projects.edit`.
 
@@ -39,10 +39,13 @@ Pedro handed me the BE of **Screening questions** (epic B of the Interview Suite
 
 ## Decisions
 - Reorder is a full-list `PUT /order`, not a `position` on PATCH: one request, no partial orders, 422 `question_order_mismatch` when the set differs from the active ids.
-- The switch is written only through the role PATCH (no `/screening-questions/switch` endpoint) so it rides the role change history for free.
+- The switch is written only through the role PATCH (no `/screening-questions/switch` endpoint). After round 1 it lives on `RoleUpdate` + `RoleListSummaryResponse`, not `RoleBase`: a create ignores it (nothing to seed yet), and it is no longer in the change-history snapshot (`serialize_role` dumps `RoleBase`).
+- Gate (Pedro's question): the list takes `projects.edit | roles.edit` (the either-gate of retry-enhancement and the JD regeneration), the switch rides the role PATCH under `projects.edit` alone. Answered as intended: a roles.edit-only recruiter curates the list, a project editor turns the screening on. Pedro may still ask to align them.
+- Lock: `ensure_role_exists(role_id, for_update=True)` takes the role row `FOR NO KEY UPDATE` (not FOR UPDATE: that would conflict with the KEY SHARE of every child insert) in `create` and in the seed, before the count.
 - Seeding happens inside the role update's transaction (flush, committed by `super().update`): no half state where the flag is on and the seed failed.
 - Soft delete keeps the row because Task 26221's answers reference `question_id` and show `question_deleted: true`.
 - Switch-off keeps the list (open with Meli; cheapest to reverse). Which "feed" the answers write to (likely `ApplicationCommentService.create_system_comment`; `application_change_history` is source-only) is Task 26221's question.
+- Seeded suggestions are cut to `MAX_TEXT_LENGTH` / `MAX_EXAMPLE_ANSWER_LENGTH` (not skipped), so a PATCH sending the same text back is accepted; the seed reads the suggestions the same PATCH sends when it changes them.
 - Pyright's "list[ORM] is not list[Response]" in the worktree was ignored as the known worktree false positive.
 
 ## Gotchas
@@ -50,10 +53,14 @@ Pedro handed me the BE of **Screening questions** (epic B of the Interview Suite
 - Under `act_as` / `act_as_under_rls`, `roles.view` and `roles.edit` only survive the access-role ∩ tenant-modules intersection when the tenant's RECRUITING module is on: the caller fixture needs `recruiting_module` + `active_tenant` + `mocked_access_role_factory`, like `recruiting_member` in `tests/unit/test_roles.py`. With plain `mocked_user` the isolation test answered 404 everywhere for the wrong reason.
 - Docker Desktop was not running: testcontainers fails with `ConnectionRefusedError` on the unix socket and `'PostgresContainer' object has no attribute '_container'`; `open -a Docker` and wait for `docker info`.
 - A full `alembic upgrade head` on an empty pgvector container works once you scaffold Supabase: schema `auth` with a minimal `auth.users` (id, email, raw_app_meta_data, raw_user_meta_data), `auth.jwt()/uid()/role()`, roles `anon, authenticated, service_role, supabase_auth_admin, echo_backend, echo_worker, echo_dispatcher`, extensions `uuid-ossp` + `vector`. Then `downgrade -1` / `upgrade head` on the new revision only. (The build_schema + stamp trick of Task 26194 is the alternative.)
+- `gh pr create --reviewer ...,giselsoto-taller` silently fell back to requesting the `echo-backend` **team** (Leo, Pedro, Flor, me) and the REST call answers 422 "not a collaborator" for Gisel since ~2026-12-15 (she reviewed #2832/#2835 on 12-14). Team request removed by hand; her access needs an org admin.
+- Lock test pattern (from `tests/unit/test_subscription.py`): a holder on its own `NullPool` engine takes the row lock, the request runs in a `ThreadPoolExecutor`, and `SELECT query FROM pg_stat_activity WHERE :holder = ANY(pg_blocking_pids(pid))` says *which statement* queued, which is what proves the lock is ours and not the later `UPDATE role`.
+- A pytest glob that matches nothing (`tests/unit/test_internal_roles*.py`) empties the whole file list in zsh (`no matches found` aborts the expansion), and `pytest -n 4` then runs the entire suite: 10,398 tests in 3:54.
 - zsh does not word-split an unquoted `$VAR` holding several `KEY=value` pairs: `env $A cmd` passes one garbage assignment and alembic's output disappears behind the grep. Export the vars instead.
 
 ## Pending
-- #2859 review (Leo, Pedro, Gisel) + CI; close Task 26220 on merge.
+- #2859 round 2 (Pedro re-requested on `d37b2cb6`; Leo pending; Gisel blocked on repo access) + CI; close Task 26220 on merge.
+- If Pedro prefers the switch under the list's gate: a dedicated switch route or `roles.edit` on the role PATCH, with Meli.
 - Tell Meli the shipped contract (routes, `PUT /order`, switch only via the role PATCH) and the two open questions (switch-off keeps the list; feed target).
 - Task 26221: `application_screening_answer`, `PUT/DELETE /applications/{id}/screening-answers/{question_id}` (422 `note_required`, `question_text` refreshed only when ok/not_ok changes, GET includes deleted with `question_deleted: true`), feed entry, new permission (e.g. `applications.screening_answer`) mirrored in FE `accessControl.ts`.
 - Task 26222: read-only `screening_answers` on `InterviewResponse` by (talent_id, role_id), one query, not in snapshot / PDF; handoff note.
