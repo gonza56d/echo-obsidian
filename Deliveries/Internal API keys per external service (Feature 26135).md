@@ -6,6 +6,8 @@ delivered: 2026-12-08
 tags: [security, feature, config, api-keys, vault]
 prs:
   - "https://github.com/taller-projects/echo-backend/pull/2811"
+  - "https://github.com/taller-projects/echo-backend/pull/2874"
+  - "https://github.com/taller-projects/echo-backend/pull/2875"
 fe_prs: []
 tickets:
   - "https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/26135"
@@ -30,6 +32,8 @@ Nico's analysis (2026-12-08, Claude doc https://claude.ai/artifact/Vtw2NCxvFAetK
 
 ## PRs
 - [#2811](https://github.com/taller-projects/echo-backend/pull/2811) → dev — **MERGED 2026-12-08** `1fa5169f` (Gisel approved). Full unit + multitenancy: 9609 passed. Deploys inert (fallback) to dev + kforce-dev; rides the next qa/main releases.
+- [#2874](https://github.com/taller-projects/echo-backend/pull/2874) → qa — **OPEN 2026-12-17**: cherry-picks of #2811 (`ee807b57`) + #2815 (`1350d463`), branch `deploy/qa_2026-12-17_internal_api_keys`; CLAUDE.md docs-list conflict only (kept both entries). Merge commit. No local tests (user: CI only).
+- [#2875](https://github.com/taller-projects/echo-backend/pull/2875) → main — **OPEN 2026-12-17**: same picks (`5efcc2c3` + `d93f7fdb`), branch `deploy/prod_2026-12-17_internal_api_keys`, tree identical to #2874's. Reviewers Leo + Pedro.
 
 ## How
 - `CredentialsSettings` (`app/core/config.py`): 15 `<X>_API_KEY` fields named after the `<X>_API_URL` they pair with, listed in `SERVICE_API_KEY_SETTINGS`; a `model_validator(mode="after")` fills an empty one from `ECHO_INTERNAL_API_KEY`.
@@ -53,6 +57,9 @@ Nico's analysis (2026-12-08, Claude doc https://claude.ai/artifact/Vtw2NCxvFAetK
 - `headers` on the `ExternalApiService` subclasses is a class attribute evaluated at import: monkeypatching a setting at test time does nothing, hence the conftest sentinels.
 
 ## Pending
+- **2026-12-17 (incident day)**: the Data services' keys were rotated into Vault `secret-ttit/internal-api-keys` (v103+, one `<SERVICE>_API_KEY_{DEV,QA,PROD,KFORCE_DEV,KFORCE_PROD}`). Mapping to the 14 settings = the host of each `<X>_API_URL` (SMART_SEARCH→SQL_QUERY_BUILDER, FREE_DOCUMENT_LOADER→ECHO_DOCUMENT, FLYCHECK→TALENT_RED_FLAGS, MATCHING_PRODUCTS→VECTORIZER, TEAM_BUILDER→PROJECT_TEAM_BUILDER, PROFILES→CONTACT_TRACKING, COMPANIES→ORGANIZATION_TRACKING, LINKEDIN_UNIFIED→ORGANIZATION_SCRAPING, URN_DISCOVERY→LINKEDIN_DISCOVERY, GITHUB_CANDIDATE_ANALYZER→GITHUB_ANALYSIS; FIND_YOUR_IN→STRATEGY_DATA_API_KEY). profiles / companies / linkedin-unified / urn-discovery / matching-diff have no Kforce key: Kforce deployments call the shared hosts and take the Taller DEV/PROD key. The user prepared the five env JSONs; I validated them by value equality against the registry (names only printed): all 70 correct. Gap: Kforce secrets lack `SQL_QUERY_BUILDER_API_URL` (smart-search-kforce{,-dev}.taller.ai resolve in DNS), so the Kforce smart-search key goes to smart-search-dev until the URL is added.
+- **Why case studies failed in prod**: #2811/#2815 were dev-only; qa/main still sent `ECHO_INTERNAL_API_KEY` (18 call sites) → Team Builder in prod received the old shared key. Fix = promotion PRs #2874/#2875 (above). After them `ECHO_INTERNAL_API_KEY` only serves the Kforce inbound shim.
+- Grafana API key and Azure DevOps PAT were revoked in the incident purge (401): no Loki/Azure checks possible from this machine until renewed.
 - Task 26138: dev done 2026-12-08 (secret-echo-backend-dev; reloader rolled api/worker/dispatcher at 20:05Z, 0 restarts, 0 × 401/403 in logs). Left: qa, staging, playground, prod, kforce-prod (prod Prometheus for the check). The user administers `vault-echo`.
 - While in Vault: does Kforce's `ECHO_INTERNAL_API_KEY` equal Taller's; which services' own validation vars (`UNIFIED_API_KEY`, `URN_DISCOVERY_API_KEY`, `COMPANIES_API_KEY`, tracker-rms `API_KEY`) already differ from the shared value.
 - Task 26139 after 26138.
