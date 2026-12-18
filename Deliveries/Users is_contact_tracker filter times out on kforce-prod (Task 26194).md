@@ -1,6 +1,6 @@
 ---
 type: delivery
-status: in-review
+status: shipped-prod
 env: kforce
 delivered: 2026-12-11
 tags: [bugfix, performance, users, contacts, kforce, migration, hotfix]
@@ -56,7 +56,8 @@ Pedro's ticket (2026-12-11, assigned to me): `UserFilterBase.is_contact_tracker`
 
 ## Pending
 - 2026-12-18: Leandro (Slack 12-17 23:56) reported kforce-prod `GET /contacts/dashboard/metrics` 500s that slow the chat (5 retries × ~25 s). Sentry ECHO-BACKEND-10R/-1G0: 29 events, one user `777b9eac`, statement timeout, since 11-19. `/contacts/dashboard?tracked_by_id__in=` ECHO-BACKEND-11D/197: 48 events, ~20 users, since 11-18. Both filter `contact_tracker.tracked_by_id`. Unmeasured: kforce-prod refuses this IP since 12-17 and the Grafana tokens answer 401. Read-only EXPLAIN script compiled from the repo for the user to run. If the index isn't enough, the metrics query's per-contact `relationship_state` + lateral job needs a rewrite.
-- Merge #2879 → #2880 → #2881; kforce-prod deploy approval; then confirm in Sentry that the dashboard and users-list 500s stop.
+- 2026-12-18: #2879 merged to dev (`fead4e18`, merge commit), #2880 merged to qa (`8011805f`), #2881 merged to main (`3f9c424d`). Main build 36976 all green. Migration `fu33oxdsw33k -> 3p2c2t7qlenl` ran on prod (~1.5 s) and kforce-prod (03:28:12-03:28:17Z, ~4 s CONCURRENTLY). Left: Sentry check once kforce-prod has business-hours traffic (ECHO-BACKEND-10R/-1G0/-11D/-197 and the users-list issue 7832092232). If the metrics query still times out, rewrite its per-contact work.
+- Next dev → main release must include `ubczvi97kkrt`, i.e. release dev at least up to `fead4e18`. A partial chain gives main two heads, and `alembic upgrade head` fails.
 - Dev + kforce-dev deploy check (auto on green): `GET /users?is_contact_tracker=true` on kforce-dev answers 200.
 - Round-2 nits → the next PR touching `app/user/filters.py` / `tests/unit/test_users.py`: drop `SEMI_JOIN_PROBE` (keep `_exists_probes` + the negative `EQUALITY_PROBE` assert), dedupe the has_contact_interaction measurement (models.py keeps it, filters.py points at it).
 - `has_contact_interaction` count at 5.1 s on kforce-prod is its own problem (Bug 23638 shape), not in this PR.
