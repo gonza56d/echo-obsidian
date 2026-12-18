@@ -1,11 +1,14 @@
 ---
 type: delivery
-status: merged
+status: in-review
 env: kforce
 delivered: 2026-12-11
 tags: [bugfix, performance, users, contacts, kforce, migration, hotfix]
 prs:
   - "https://github.com/taller-projects/echo-backend/pull/2829"
+  - "https://github.com/taller-projects/echo-backend/pull/2879"
+  - "https://github.com/taller-projects/echo-backend/pull/2880"
+  - "https://github.com/taller-projects/echo-backend/pull/2881"
 fe_prs: []
 tickets:
   - "https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/26194"
@@ -22,6 +25,11 @@ Pedro's ticket (2026-12-11, assigned to me): `UserFilterBase.is_contact_tracker`
 
 ## PRs
 - [#2829](https://github.com/taller-projects/echo-backend/pull/2829) → dev **SQUASH-MERGED 2026-12-11 `a2ace9b9`** (CI green on `428a0f36`) (branch `26194/users_exists_filter`, reviewers Leo + Pedro + Gisel): generic bare EXISTS branch + index migration + test rows. Round 1 **Pedro APPROVED** `8c3a8d50` (no blockers; follow-up: measure `has_contact_interaction`; nits: models.py comment, `is_project_owner` row, `/internal/users` in the body). Round-1 fixes `428a0f36`: **`has_contact_interaction` excluded from the rewrite** (measured regression, below), `is_project_owner` row + its own kept-shape test, docstring, body; **Pedro APPROVED again** `428a0f36` (round 2, all points resolved). Round-2 nits for a follow-up (not pushed, to keep the hotfix on this green CI): `SEMI_JOIN_PROBE` also matches the `= true` shape (the negative `EQUALITY_PROBE` assert is what distinguishes them) → drop it; the 47 s / 5.1 s measurement is duplicated in `filters.py` and `models.py` → keep it on `User.has_contact_interaction`, point from `_PROBED_PER_USER`. Hotfix: promote to qa and main after the dev check.
+
+- **Hotfix promotion 2026-12-18** (user asked after Leandro's report, below): #2829 can't be cherry-picked alone. Its migration `na8g4sy9h9tu` → `y33nvfrnkntn` sits after 9 dev-only migrations (main head `fu33oxdsw33k`), so qa/main would fail "Can't locate revision". User chose a hotfix revision:
+  - [#2879](https://github.com/taller-projects/echo-backend/pull/2879) → dev OPEN (branch `26194/tracker_index_hotfix_revision`, `16be3a67`). `3p2c2t7qlenl` = the same idempotent CONCURRENTLY build, parented on `fu33oxdsw33k`, downgrade no-op (na8g4sy9h9tu owns the index). `ubczvi97kkrt` = empty merge (`x4tq9nbe27wk`, `3p2c2t7qlenl`), dev only.
+  - [#2880](https://github.com/taller-projects/echo-backend/pull/2880) → qa (`deploy/qa_2026-12-18_contact_tracker_index`) and [#2881](https://github.com/taller-projects/echo-backend/pull/2881) → main (`deploy/prod_2026-12-18_contact_tracker_index`), both OPEN. Two `-x` picks each: #2829 without `na8g4sy9h9tu`, #2879 without `ubczvi97kkrt`. Identical diffs; heads = `3p2c2t7qlenl`; merge with a merge commit.
+  - Verified: ScriptDirectory plan from `3p2c2t7qlenl` runs all 10 dev-only migrations and no hotfix re-run. Throwaway PG16 run: builds valid, keeps existing, rebuilds INVALID, restores the 25 s timeout. Local tests skipped per user (CI). Gisel dropped from reviewers again (not a collaborator).
 
 ## How
 - `app/user/filters.py`: `UserFilterBase.filter` loops `filtering_fields`; for every boolean whose `User` attribute's `expression.element` is a SQLAlchemy `Exists` (`_exists_probe`) it emits `where(exists)` / `where(~exists)` and clears the field so the default equality never renders. Covers `is_contact_tracker` and 8 siblings (`is_member`, `is_project_owner`, `has_contact_interaction`, `is_contact_follower`, `is_placement_manager`, `is_account_manager`, `is_assessment_coordinator`, `is_interviewer`); plain columns and `is_jazz_user` (a BinaryExpression) untouched.
@@ -44,7 +52,11 @@ Pedro's ticket (2026-12-11, assigned to me): `UserFilterBase.is_contact_tracker`
 - `DROP DATABASE; CREATE DATABASE` in one `psql -c` fails (transaction block): two calls.
 - Taller prod psql still blocked by the IP allow-list off VPN (EADDRNOTALLOWED); kforce-prod is not.
 
+- **A dev migration can't be cherry-picked to qa/main when its parent chain is dev-only.** Ship a new revision branched off main's head with the same idempotent DDL, and add an empty merge revision on dev. Never re-parent the original: alembic would treat the dev-only ancestors as applied on prod and skip them at the next release.
+
 ## Pending
+- 2026-12-18: Leandro (Slack 12-17 23:56) reported kforce-prod `GET /contacts/dashboard/metrics` 500s that slow the chat (5 retries × ~25 s). Sentry ECHO-BACKEND-10R/-1G0: 29 events, one user `777b9eac`, statement timeout, since 11-19. `/contacts/dashboard?tracked_by_id__in=` ECHO-BACKEND-11D/197: 48 events, ~20 users, since 11-18. Both filter `contact_tracker.tracked_by_id`. Unmeasured: kforce-prod refuses this IP since 12-17 and the Grafana tokens answer 401. Read-only EXPLAIN script compiled from the repo for the user to run. If the index isn't enough, the metrics query's per-contact `relationship_state` + lateral job needs a rewrite.
+- Merge #2879 → #2880 → #2881; kforce-prod deploy approval; then confirm in Sentry that the dashboard and users-list 500s stop.
 - Dev + kforce-dev deploy check (auto on green): `GET /users?is_contact_tracker=true` on kforce-dev answers 200.
 - Round-2 nits → the next PR touching `app/user/filters.py` / `tests/unit/test_users.py`: drop `SEMI_JOIN_PROBE` (keep `_exists_probes` + the negative `EQUALITY_PROBE` assert), dedupe the has_contact_interaction measurement (models.py keeps it, filters.py points at it).
 - `has_contact_interaction` count at 5.1 s on kforce-prod is its own problem (Bug 23638 shape), not in this PR.
