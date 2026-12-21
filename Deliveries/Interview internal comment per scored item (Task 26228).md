@@ -24,6 +24,11 @@ Meli (FE US 26208, FE #3895) asked for an internal comment on each interview que
 
 ## PRs
 - [#2898](https://github.com/taller-projects/echo-backend/pull/2898) → dev, **OPEN** 2026-12-21; reviewers Leo + Pedro.
+  - Pedro round 1, CHANGES REQUESTED on `a1f10fac`. Three blockers:
+    1. A deadlock in the flag PATCH (review lock taken without the interview lock, plus the history FK).
+    2. A uuid drawn on every read of a communication question without an id.
+    3. The recording-run path was untested.
+  - All three fixed in `065c2d0e`, with the nits; PR reply issuecomment-7924492458, Slack reply in Pedro's thread (C0A6BRWN8UR p1797881028325959).
 - FE [#3895](https://github.com/taller-projects/echo-frontend/pull/3895). Contract:
   - `GET /assessments/interviews/{id}/internal-comments`
   - `PUT` / `DELETE .../internal-comments/skill-questions/{skill_id}/{question_id}`
@@ -31,7 +36,8 @@ Meli (FE US 26208, FE #3895) asked for an internal comment on each interview que
   - `PUT` / `DELETE .../live-challenge`
   - PUT body `{"comment"}`, max 2000, stripped; DELETE returns 204.
   - 404s: `interview_question_not_found` and `interview_internal_comment_not_found`.
-  - Communication questions now carry `id`; the FE sends it back on PATCH.
+  - Communication questions now carry `id`: `pos-<n>` when the list has none, a uuid for a question added to a list with ids. The FE sends it back on PATCH and encodes path segments, because skill fallbacks are `#n`.
+  - A comment whose question left the assessment can still be PUT or DELETEd.
   - History action `INTERNAL_COMMENT_UPDATED` with `internal_comment` `{target, skill_id, question_id, question, previous, comment}`.
 
 ## How
@@ -46,17 +52,19 @@ Meli (FE US 26208, FE #3895) asked for an internal comment on each interview que
 - `PATCH .../checks/flags/{id}` on a question flag or the challenge flag writes the item's comment. It tolerates an item gone since the last check (`from_flag`).
 - Migrations:
   - `t73ta6o60avl`: table, RLS and `assessment_interview_history.internal_comment`. Backfills from the explained question / challenge flags (latest explanation per item) and aligns the other open flags.
-  - `pst8iaz4b1p6`: `#<position>` ids on communication questions without one, in `assessment` and `assessment_interview`.
+  - `pst8iaz4b1p6`: `pos-<position>` ids on communication questions without one, in `assessment` and `assessment_interview`.
 
 ## Decisions
 - One store per item. Flags mirror the comment rather than keeping two texts. Assessment-level flags (result, seniority, general feedback, recording) keep their own `explanation`.
-- Communication ids:
-  - Schema `default_factory` uuid4 for new questions; `#n` for stored ones.
-  - Interviews copy the assessment's JSON at creation, so positional ids line up across both tables.
-  - `stored_communication_questions` reads `#n` for any question still without an id.
+- Communication ids: `with_question_ids` (assessment/schemas.py), applied by `CommunicationQuestions`' before-validator and by `stored_communication_questions`.
+  - A list where no question has an id gets `pos-<n>`. This is stable on reads, and interviews copy the assessment's JSON, so the ids line up across both tables.
+  - A list where some question has one gives the new question a uuid, so it never takes the id of a removed question.
+  - The defaults are built from rows. Before, instances built at import drew one uuid per process.
 - The history response strips the communication question `id`, because old snapshots would draw a random id on every read and the FE diffs rows with `isEqual`.
 
 ## Gotchas
+- `#` in an id breaks a path param: everything after it is a URL fragment, so the route answers a bare 404 `http_404`. That is why communication fallbacks are `pos-n`. Skill fallbacks stay `#n` (epic A flags store them); the FE must encodeURIComponent.
+- Any lock taken before an INSERT into `assessment_interview_history` must come after the interview lock: the FK takes KEY SHARE on `assessment_interview`. Otherwise it can deadlock against Finish (Pedro).
 - `assessment_role_id_idx` is unique: one assessment per role. A test fixture that builds a second assessment for the same role fails in setup.
 - CI round 1 (GHA run 50878678241): 1 failed out of 10,689, `tests/system/test_relationship_type_on_read.py`. Two factory contacts drew the same faker email (`contact_tenant_email_uniq_idx`). `ModelFactory.seed_random(1)` seeds once per worker process, so a new module or field shifts the draws for every module after it on the same worker. Fixed with unique emails in that module's `_create_contact` (`ae2f5acb`).
 - Migration round-trip recipe: `build_schema` needs `import app.main` first, otherwise `create_all` misses tables. The seed needs a real `tenant` row for the backfill's FK. Use `DB_URL` + `DB_ADMIN_ROLE=postgres`.
