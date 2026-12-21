@@ -29,6 +29,10 @@ Meli (FE US 26208, FE #3895) asked for an internal comment on each interview que
     2. A uuid drawn on every read of a communication question without an id.
     3. The recording-run path was untested.
   - All three fixed in `065c2d0e`, with the nits; PR reply issuecomment-7924492458, Slack reply in Pedro's thread (C0A6BRWN8UR p1797881028325959).
+  - Pedro round 2, CHANGES REQUESTED on `065c2d0e`. Two blockers:
+    1. Two alembic heads: #2899's `7udc9ewjnz1s` sits on the same parent `72uioujdykn1`.
+    2. A communication question added on PATCH was stored without an id: the uuid came from `default_factory`, and `_merge` dumps with `exclude_unset`.
+  - Fixed in `897ff62e`: merged origin/dev (no force push), re-parented on `7udc9ewjnz1s`, the uuid is now set in the validator's input, plus a new PATCH + 2 GETs + PUT test. PR reply issuecomment-7924748292, Slack thread p1797882933881749.
 - FE [#3895](https://github.com/taller-projects/echo-frontend/pull/3895). Contract:
   - `GET /assessments/interviews/{id}/internal-comments`
   - `PUT` / `DELETE .../internal-comments/skill-questions/{skill_id}/{question_id}`
@@ -63,6 +67,7 @@ Meli (FE US 26208, FE #3895) asked for an internal comment on each interview que
 - The history response strips the communication question `id`, because old snapshots would draw a random id on every read and the FE diffs rows with `isEqual`.
 
 ## Gotchas
+- A pydantic `default_factory` value is not in `model_fields_set`, so `repo.update` → `_merge` (`model_dump(exclude_unset=True)`) never stores it. An id that must persist on PATCH has to be set in the input by a before-validator.
 - `#` in an id breaks a path param: everything after it is a URL fragment, so the route answers a bare 404 `http_404`. That is why communication fallbacks are `pos-n`. Skill fallbacks stay `#n` (epic A flags store them); the FE must encodeURIComponent.
 - Any lock taken before an INSERT into `assessment_interview_history` must come after the interview lock: the FK takes KEY SHARE on `assessment_interview`. Otherwise it can deadlock against Finish (Pedro).
 - `assessment_role_id_idx` is unique: one assessment per role. A test fixture that builds a second assessment for the same role fails in setup.
