@@ -20,6 +20,11 @@ Follow-up B / T11 of the 2026-12-17 incident tracker (Claude artifact "Echo back
 
 ## PRs
 - [#2894](https://github.com/taller-projects/echo-backend/pull/2894) → dev — **OPEN** 2026-12-21. Reviewers Leo + Pedro + team; Gisel dropped (not a collaborator).
+  - Pedro round 1 (on `4cf006d4`): CHANGES REQUESTED, 2 blockers.
+    - CTE scope bypass: a CTE's own name or a later sibling's reads the real relation; `WITH pg_proc AS (SELECT … FROM pg_proc)` was a catalog oracle.
+    - No kforce-prod EXPLAIN.
+    - Plus 5 nits.
+  - Fixed in `70f5332d`; merged dev in `dc8b0d22`; migration re-chained in `e3d07941`. Replied inline plus a summary comment; awaiting re-review.
 
 ## How
 - `app/services/smart_search_sql_guard.py`: `checked_smart_search_sql`, the `AfterValidator` of `SearchSQLResponse.sql_query`. Rules:
@@ -34,7 +39,7 @@ Follow-up B / T11 of the 2026-12-17 incident tracker (Claude artifact "Echo back
   - `grant_smart_search_views_sql(views)` grants only the views that exist in the DB;
   - EXECUTE revoked from PUBLIC, anon, authenticated and service_role; granted to `echo_backend`, which also gets USAGE on schema `echo`.
 - `OrganizationRepository._smart_search_page`: `func.echo.smart_search_company_ids(sql).table_valued(...)` joined to the base query (bind param, no f-string). `statement_timeout` is set to `SMART_SEARCH_STATEMENT_TIMEOUT_MS` (20 s, the same as `DB_STATEMENT_TIMEOUT_MS`) and restored after. SQLSTATE 57014 → `SmartSearchTimeoutError`, 503 `smart_search_timeout`.
-- The migration is also the **merge revision** of the two heads dev had on 2026-12-21 (`72uioujdykn1` from #2892, `b5ry0v132s8t` from #2868).
+- Migration `894kgyiuno7i` is chained after `7udc9ewjnz1s`. It first merged dev's two heads, then #2896 chained those, so it was re-pointed in `e3d07941`. Its DDL is frozen inside the migration, checked identical to `smart_search_sql.py`.
 
 ## Decisions
 - **SECURITY DEFINER function, not `SET LOCAL ROLE`.** The LLM SQL is a subquery of the list query, which reads other tables. The user approved it over two-step ids.
@@ -45,18 +50,29 @@ Follow-up B / T11 of the 2026-12-17 incident tracker (Claude artifact "Echo back
 - **Schema `echo`**: PUBLIC has no USAGE there (ACL null, owner postgres, all 5 envs), so `/rest/v1/rpc` can't reach it.
 
 ## Gotchas
+- **CTE scope:** in a non-recursive WITH, a CTE body sees only the CTEs declared before it. A table named like the CTE itself, or like a later sibling, resolves to the real relation. `WITH RECURSIVE` sees all of them. The first guard counted every CTE of the enclosing WITH (Pedro's blocker).
+- **kforce-prod EXPLAIN (emulated, read-only), page/count:**
+
+  | Search | Today (inline) | PR (function shape) |
+  |---|---|---|
+  | revenue 10–50M, 7 rows | 0.25/0.19 s | 0.68/0.66 s |
+  | Client contacts, 2,103 rows | 9.2/4.5 s | 3.9/4.2 s |
+  | jobs last 7 days, LIMIT 100 | 9.1/2.2 s | 0.9/1.8 s |
+
+  - `ROWS 100` changes nothing, so it wasn't added.
+  - The emulation technique is in Claude memory `reference_explain_function_scan_read_only`.
 - `ALTER FUNCTION ... OWNER TO <role>` needs the new owner to have CREATE on the schema when migrating as non-superuser `postgres` (Supabase). The harness is superuser and never sees it; a throwaway pg16 run did. The DDL grants CREATE, changes the owner, then revokes CREATE.
 - `test_delegated_credential_routes` runs requests as its own role (`tests/delegated_credentials.access_control_on`), which needs `USAGE ON SCHEMA echo` + EXECUTE, mirroring prod's `echo_backend`.
 - Data's view-recreate scripts DROP and CREATE the views, which drops the role's grants. Smart search then returns 500 `permission denied` (Sentry) until the GRANT is re-run.
 - The SQL check needs the password URLs in `~/.pgpass`; scratchpad `run_check.sh` reads them without printing (earlier in the session an awk diagnostic leaked all 5 DB passwords into the transcript; rotation recommended for prod + kforce-prod).
 
 ## Pending
-- Review and merge #2894. Promotion to qa/main follows the usual flow.
+- Pedro's re-review of #2894 (round 1 fixes pushed `e3d07941`), then merge. Promotion to qa/main follows the usual flow.
 - Data: add `GRANT SELECT ON <11 views> TO echo_smart_search` at the end of `recreate_all_views_multitenant.sql`. Tell them qa runs the old unfiltered views, and that their service and echo_chat run the same SQL with the same `set_config` exposure.
 - Separate findings to raise, not in this PR:
   - SECURITY DEFINER `custom_access_token_hook` (kforce-prod), `authorize` and `user_vendor` are executable by anon via `/rest/v1/rpc`. The hook shows a user's `access_role_id` for a given uuid; revoke it from anon, authenticated and PUBLIC.
   - `echo_backend` still reads every `mv_*` directly.
-- Measure smart search `process_time_ms` in Loki once a Grafana token works, then lower the 20 s.
+- Measure smart search `process_time_ms` in Loki once a Grafana token works, then lower the 20 s. Rerun the EXPLAIN against the real function on kforce-prod after deploy.
 - Rotate the prod / kforce-prod DB passwords (leaked in this session's transcript).
 
 ## Related
