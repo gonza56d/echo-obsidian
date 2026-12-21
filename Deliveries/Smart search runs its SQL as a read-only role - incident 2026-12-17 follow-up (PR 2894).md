@@ -33,7 +33,7 @@ Follow-up B / T11 of the 2026-12-17 incident tracker (Claude artifact "Echo back
   - function `echo.smart_search_company_ids(text)`, which returns `(company_id uuid, smart_search_order bigint)` and raises if `request.tenant_id` changed;
   - `grant_smart_search_views_sql(views)` grants only the views that exist in the DB;
   - EXECUTE revoked from PUBLIC, anon, authenticated and service_role; granted to `echo_backend`, which also gets USAGE on schema `echo`.
-- `OrganizationRepository._smart_search_page`: `func.echo.smart_search_company_ids(sql).table_valued(...)` joined to the base query (bind param, no f-string). `statement_timeout` is set to `SMART_SEARCH_STATEMENT_TIMEOUT_MS` (10 s) and restored after. SQLSTATE 57014 → `SmartSearchTimeoutError`, 503 `smart_search_timeout`.
+- `OrganizationRepository._smart_search_page`: `func.echo.smart_search_company_ids(sql).table_valued(...)` joined to the base query (bind param, no f-string). `statement_timeout` is set to `SMART_SEARCH_STATEMENT_TIMEOUT_MS` (20 s, the same as `DB_STATEMENT_TIMEOUT_MS`) and restored after. SQLSTATE 57014 → `SmartSearchTimeoutError`, 503 `smart_search_timeout`.
 - The migration is also the **merge revision** of the two heads dev had on 2026-12-21 (`72uioujdykn1` from #2892, `b5ry0v132s8t` from #2868).
 
 ## Decisions
@@ -41,7 +41,7 @@ Follow-up B / T11 of the 2026-12-17 incident tracker (Claude artifact "Echo back
 - **Run the regenerated SQL**, not the builder's text, so a parser difference can't hide a call. Probing showed sqlglot treats backslashes in standard strings like Postgres, but regenerating removes the class of attack.
 - **Function allow-list, not a deny-list.** `public` holds functions PUBLIC can run (kforce-prod: `kill_idle_transactions`, `refresh_smart_search_views`, `nmz`, …), and `pgsodium` has PUBLIC USAGE with 55 functions.
 - **Explicit list of 11 views, not the `view_smart_search_%` prefix.** On kforce, `placements_snapshot` and `roles_positions` aren't tenant-filtered over tenant data, and every qa view is old and unfiltered. Prod's unfiltered `companies_employees` and `companies_open_jobs` read only global tables (`organization*` have no `tenant_id`).
-- **10 s timeout, unmeasured.** No smart-search entry survives in `pg_stat_statements`, and Grafana returned 401. The user accepted that reviewers can adjust it.
+- **Timeout 20 s, the request's own, not shortened yet.** It was first pushed as 10 s (`4cf006d4`). The user pointed out that's too low for kforce: the statement is the plain list plus the LLM SQL, and the plain list alone has peaked at 17.9 s on kforce-prod. Changed in `c156cf11`, PR body updated. Lower it once Loki `process_time_ms` is measured; the security comes from the role and the check, not the number.
 - **Schema `echo`**: PUBLIC has no USAGE there (ACL null, owner postgres, all 5 envs), so `/rest/v1/rpc` can't reach it.
 
 ## Gotchas
@@ -56,7 +56,7 @@ Follow-up B / T11 of the 2026-12-17 incident tracker (Claude artifact "Echo back
 - Separate findings to raise, not in this PR:
   - SECURITY DEFINER `custom_access_token_hook` (kforce-prod), `authorize` and `user_vendor` are executable by anon via `/rest/v1/rpc`. The hook shows a user's `access_role_id` for a given uuid; revoke it from anon, authenticated and PUBLIC.
   - `echo_backend` still reads every `mv_*` directly.
-- Measure smart search `process_time_ms` in Loki once a Grafana token works, and revisit the 10 s.
+- Measure smart search `process_time_ms` in Loki once a Grafana token works, then lower the 20 s.
 - Rotate the prod / kforce-prod DB passwords (leaked in this session's transcript).
 
 ## Related
