@@ -58,6 +58,7 @@ Meli (FE US 26208, FE #3895) asked for an internal comment on each interview que
 
 ## Gotchas
 - `assessment_role_id_idx` is unique: one assessment per role. A test fixture that builds a second assessment for the same role fails in setup.
+- CI round 1 (GHA run 50878678241): 1 failed out of 10,689, `tests/system/test_relationship_type_on_read.py`. Two factory contacts drew the same faker email (`contact_tenant_email_uniq_idx`). `ModelFactory.seed_random(1)` seeds once per worker process, so a new module or field shifts the draws for every module after it on the same worker. Fixed with unique emails in that module's `_create_contact` (`ae2f5acb`).
 - Migration round-trip recipe: `build_schema` needs `import app.main` first, otherwise `create_all` misses tables. The seed needs a real `tenant` row for the backfill's FK. Use `DB_URL` + `DB_ADMIN_ROLE=postgres`.
 
 ## Pending
