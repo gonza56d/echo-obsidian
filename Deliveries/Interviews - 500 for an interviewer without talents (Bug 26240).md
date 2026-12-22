@@ -21,6 +21,7 @@ tickets:
 
 ## PRs
 - [#2904](https://github.com/taller-projects/echo-backend/pull/2904) -> dev, **OPEN** 2026-12-22, `21bdc1c9`. Branch `26240/interview-candidate-without-talents`, worktree `.claude/worktrees/26240+interview-candidate-without-talents`. Reviewers Leo, Pedro (Gisel: 422, not a collaborator).
+- **Review round 1 (Pedro, CHANGES REQUESTED, 2026-12-22)**: 2 test blockers (server-wide roles racing xdist workers; `projects.view` and cross-tenant callers untested) + nits, all fixed in `3f425b39`; replied on the PR, Pedro re-requested. Open question: should a vendor-scoped `projects.view` member see other vendors' candidates here and in `/slots`? No ticket.
 - Migration `qquf51ghjqg4` after `aaxoeh0u8k4y`.
 
 ## How
@@ -36,6 +37,8 @@ tickets:
 
 ## Gotchas
 - Postgres checks EXECUTE on every read of a column naming the function, even when it never runs: `echo_backend`, `echo_worker` and `echo_dispatcher` all need the grant.
+- Test roles `echo_backend` / `echo_worker` / `echo_dispatcher` / `anon` / `authenticated` are shared by every xdist worker: `postgrest_roles.ensure` creates them, nobody drops them.
+- Name filter or sort with no assessment calls the function per row: 138 / 157 ms over 5,000 interviews (44 / 58 ms with `talents`).
 - Reproduced in tests only (`enforced_rls` with `Interview` + `Talent`); no matching event in the Sentry sample checked.
 - List, page of 50: 5.1 ms with every candidate hidden, 4.7 ms with `talents` (function never executed).
 
