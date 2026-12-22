@@ -6,6 +6,7 @@ delivered:
 tags: [security, bugfix, smart-search, incident-2026-12-17]
 prs:
   - "https://github.com/taller-projects/echo-backend/pull/2894"
+  - "https://dev.azure.com/TallerInternTools/Echo%20Core/_git/taller_echo_smart_search/pullrequest/16825"
 fe_prs: []
 tickets:
   - "https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/26239"
@@ -27,6 +28,7 @@ Follow-up B / T11 of the 2026-12-17 incident tracker (Claude artifact "Echo back
     - Plus 5 nits.
   - Fixed in `70f5332d`; merged dev in `dc8b0d22`; migration re-chained in `e3d07941`. Replied inline plus a summary comment; awaiting re-review.
   - 2026-12-22: CI red on `e3d07941` (two xdist workers "crashed"). Fixed in `00a59dc5`; merged dev in `97bf4167`; migration re-chained after `pst8iaz4b1p6` (#2898) in `f7941b67`.
+- Data's repo `taller_echo_smart_search` [16825](https://dev.azure.com/TallerInternTools/Echo%20Core/_git/taller_echo_smart_search/pullrequest/16825) → dev — **OPEN** 2026-12-22, reviewer Rodrigo Ferrer. Re-GRANT block at the end of `recreate_all_views_multitenant.sql` and `patch_recreate_contacts_info_multitenant.sql`, plus a guard test. Real-schema run: 0/11 → 11/11 and 8/11 → 11/11 views granted. Four old one-off open-jobs patches still drop `view_smart_search_companies_open_jobs` without it.
 
 ## How
 - `app/services/smart_search_sql_guard.py`: `checked_smart_search_sql`, the `AfterValidator` of `SearchSQLResponse.sql_query`. Rules:
@@ -71,7 +73,7 @@ Follow-up B / T11 of the 2026-12-17 incident tracker (Claude artifact "Echo back
 
 ## Pending
 - Promotion to qa/main follows the usual flow. Pedro approved `f7941b67` on 2026-12-22; CI green (10,742 passed).
-- Data, Task [26239](https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/26239) (assigned to me, to hand over): add `GRANT SELECT ON <11 views> TO echo_smart_search` at the end of `recreate_all_views_multitenant.sql`. Tell them qa runs the old unfiltered views, and that their service and echo_chat run the same SQL with the same `set_config` exposure.
+- Merge [16825](https://dev.azure.com/TallerInternTools/Echo%20Core/_git/taller_echo_smart_search/pullrequest/16825) (Task 26239, In revision) before anyone recreates the views where `echo_smart_search` exists. Tell Data that qa runs the old unfiltered views, and that their service and echo_chat run the same SQL with the same `set_config` exposure.
 - Separate findings to raise, not in this PR:
   - SECURITY DEFINER `custom_access_token_hook` (kforce-prod), `authorize` and `user_vendor` are executable by anon via `/rest/v1/rpc`. The hook shows a user's `access_role_id` for a given uuid; revoke it from anon, authenticated and PUBLIC.
   - `echo_backend` still reads every `mv_*` directly.
