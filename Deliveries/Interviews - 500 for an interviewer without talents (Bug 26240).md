@@ -1,8 +1,8 @@
 ---
 type: delivery
-status: in-flight
+status: merged-dev
 env: both
-delivered:
+delivered: 2026-12-22
 tags: [bugfix, interviews, interview-suite, rls, permissions]
 prs:
   - "https://github.com/taller-projects/echo-backend/pull/2904"
@@ -17,11 +17,12 @@ tickets:
 `GET /assessments/interviews` and `/{id}` answer 500 to an interviewer with `interviews.view` and not `talents`: the interview RLS lets them in, the `talent` RLS hides the candidate, and `InterviewResponse.talent` is required. Found while closing #2869 ([[Screening questions per role - Interview Suite epic B (US 26219)]]).
 
 ## Azure
-- [Bug 26240](https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/26240): child of Feature 26218, related to US 26219. In revision 2026-12-22.
+- [Bug 26240](https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/26240): child of Feature 26218, related to US 26219. **Closed** 2026-12-22.
 
 ## PRs
-- [#2904](https://github.com/taller-projects/echo-backend/pull/2904) -> dev, **OPEN** 2026-12-22, `21bdc1c9`. Branch `26240/interview-candidate-without-talents`, worktree `.claude/worktrees/26240+interview-candidate-without-talents`. Reviewers Leo, Pedro (Gisel: 422, not a collaborator).
+- [#2904](https://github.com/taller-projects/echo-backend/pull/2904) -> dev, **MERGED** 2026-12-22, squash `c846625d` (CI green on `ed8b91b6`). Branch `26240/interview-candidate-without-talents`, worktree `.claude/worktrees/26240+interview-candidate-without-talents`. Reviewers Leo, Pedro (Gisel: 422, not a collaborator).
 - **Review round 1 (Pedro, CHANGES REQUESTED, 2026-12-22)**: 2 test blockers (server-wide roles racing xdist workers; `projects.view` and cross-tenant callers untested) + nits, all fixed in `3f425b39`; replied on the PR, Pedro re-requested. Open question: should a vendor-scoped `projects.view` member see other vendors' candidates here and in `/slots`? No ticket.
+- **Round 2: Pedro APPROVED `3f425b39`**; 3 nits fixed in `ed8b91b6` (sorted role order, test name, type hints) before the merge.
 - Migration `qquf51ghjqg4` after `aaxoeh0u8k4y`.
 
 ## How
@@ -43,7 +44,8 @@ tickets:
 - List, page of 50: 5.1 ms with every candidate hidden, 4.7 ms with `talents` (function never executed).
 
 ## Pending
-- [ ] CI + review -> merge -> close Bug 26240.
+- [x] Merged, Bug 26240 closed.
+- [ ] Dev / kforce-dev deploy not verified. qa / main with the next release.
 - [ ] `talent_email` stays null for these callers (only the scheduling flow reads it).
 
 ## Related
