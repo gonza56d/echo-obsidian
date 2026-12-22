@@ -77,7 +77,7 @@ Meli (FE US 26208, FE #3895) asked for an internal comment on each interview que
 ## Pending
 - Not on qa / main yet: migrations `t73ta6o60avl` + `pst8iaz4b1p6` ride the next promotion.
 - FE #3895 still open on 2026-12-22.
-- Still open with Meli: confirm the assessment-level flags keep their own explanation in the FE.
+- Meli confirmed 2026-12-21 (Slack thread) that the assessment-level flags keep their own explanation.
 - FE must render `INTERNAL_COMMENT_UPDATED` in the history.
 
 ## Related
