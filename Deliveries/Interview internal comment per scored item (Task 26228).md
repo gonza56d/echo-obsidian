@@ -1,8 +1,8 @@
 ---
 type: delivery
-status: in-review
+status: merged-dev
 env: both
-delivered:
+delivered: 2026-12-22
 tags: [feature, interviews, interview-checks, assessment]
 prs:
   - "https://github.com/taller-projects/echo-backend/pull/2898"
@@ -19,11 +19,11 @@ prd: ""
 Meli (FE US 26208, FE #3895) asked for an internal comment on each interview question, independent of the check flags (epic A). She decided the internal comment IS the flag explanation, reworded in the FE: one comment per item, editing replaces it, the old one goes to the change history. She confirmed every scored item gets one: skill questions, communication questions and the live / take-home challenge. Communication questions had no id, so they got one.
 
 ## Azure / docs
-- [Task 26228](https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/26228), under FE [US 26208](https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/26208). In revision since 2026-12-21; the contract is in a Task comment.
+- [Task 26228](https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/26228), under FE [US 26208](https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/26208). **Closed** 2026-12-22 on merge; the shipped contract is in the Task description, and a comment on US 26208 points to it.
 - Slack: Meli's thread https://taller-tech.slack.com/archives/C0BFCQQDZ2L/p1797877448356599. The ID option was chosen and posted there.
 
 ## PRs
-- [#2898](https://github.com/taller-projects/echo-backend/pull/2898) → dev, **OPEN** 2026-12-21; reviewers Leo + Pedro.
+- [#2898](https://github.com/taller-projects/echo-backend/pull/2898) → dev, opened 2026-12-21, **MERGED** (squash) 2026-12-22 as `2473a672`; reviewers Leo + Pedro. CI green on `897ff62e`. Merged on the user's go without a re-review: Pedro's last review was still CHANGES REQUESTED on `065c2d0e`, both blockers fixed in `897ff62e`. Single alembic head `pst8iaz4b1p6` checked against dev before merging.
   - Pedro round 1, CHANGES REQUESTED on `a1f10fac`. Three blockers:
     1. A deadlock in the flag PATCH (review lock taken without the interview lock, plus the history FK).
     2. A uuid drawn on every read of a communication question without an id.
@@ -75,7 +75,8 @@ Meli (FE US 26208, FE #3895) asked for an internal comment on each interview que
 - Migration round-trip recipe: `build_schema` needs `import app.main` first, otherwise `create_all` misses tables. The seed needs a real `tenant` row for the backfill's FK. Use `DB_URL` + `DB_ADMIN_ROLE=postgres`.
 
 ## Pending
-- Review, CI, merge; then close Task 26228.
+- Not on qa / main yet: migrations `t73ta6o60avl` + `pst8iaz4b1p6` ride the next promotion.
+- FE #3895 still open on 2026-12-22.
 - Still open with Meli: confirm the assessment-level flags keep their own explanation in the FE.
 - FE must render `INTERNAL_COMMENT_UPDATED` in the history.
 
