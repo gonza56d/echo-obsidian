@@ -25,6 +25,7 @@ Follow-up B / T11 of the 2026-12-17 incident tracker (Claude artifact "Echo back
     - No kforce-prod EXPLAIN.
     - Plus 5 nits.
   - Fixed in `70f5332d`; merged dev in `dc8b0d22`; migration re-chained in `e3d07941`. Replied inline plus a summary comment; awaiting re-review.
+  - 2026-12-22: CI red on `e3d07941` (two xdist workers "crashed"). Fixed in `00a59dc5`; merged dev in `97bf4167`; migration re-chained after `pst8iaz4b1p6` (#2898) in `f7941b67`.
 
 ## How
 - `app/services/smart_search_sql_guard.py`: `checked_smart_search_sql`, the `AfterValidator` of `SearchSQLResponse.sql_query`. Rules:
@@ -39,7 +40,7 @@ Follow-up B / T11 of the 2026-12-17 incident tracker (Claude artifact "Echo back
   - `grant_smart_search_views_sql(views)` grants only the views that exist in the DB;
   - EXECUTE revoked from PUBLIC, anon, authenticated and service_role; granted to `echo_backend`, which also gets USAGE on schema `echo`.
 - `OrganizationRepository._smart_search_page`: `func.echo.smart_search_company_ids(sql).table_valued(...)` joined to the base query (bind param, no f-string). `statement_timeout` is set to `SMART_SEARCH_STATEMENT_TIMEOUT_MS` (20 s, the same as `DB_STATEMENT_TIMEOUT_MS`) and restored after. SQLSTATE 57014 → `SmartSearchTimeoutError`, 503 `smart_search_timeout`.
-- Migration `894kgyiuno7i` is chained after `7udc9ewjnz1s`. It first merged dev's two heads, then #2896 chained those, so it was re-pointed in `e3d07941`. Its DDL is frozen inside the migration, checked identical to `smart_search_sql.py`.
+- Migration `894kgyiuno7i` is chained after `pst8iaz4b1p6` (`f7941b67`). It first merged dev's two heads, then #2896 chained those, so it was re-pointed in `e3d07941`. Its DDL is frozen inside the migration, checked identical to `smart_search_sql.py`.
 
 ## Decisions
 - **SECURITY DEFINER function, not `SET LOCAL ROLE`.** The LLM SQL is a subquery of the list query, which reads other tables. The user approved it over two-step ids.
@@ -50,6 +51,7 @@ Follow-up B / T11 of the 2026-12-17 incident tracker (Claude artifact "Echo back
 - **Schema `echo`**: PUBLIC has no USAGE there (ACL null, owner postgres, all 5 envs), so `/rest/v1/rpc` can't reach it.
 
 ## Gotchas
+- **`node down: keyboard-interrupt` in CI is the harness's `pytest.exit`, not a crash.** The DDL revoked from `anon, authenticated, service_role` if any of them existed; the test server only ever has the first two (`tests/postgrest_roles.py`), so a schema rebuild after a module that creates them failed. It now revokes per existing role. To see the hidden error, run the modules serially in one process: `test_contact_rls_policies.py` then `test_custom_fields_rls.py`.
 - **CTE scope:** in a non-recursive WITH, a CTE body sees only the CTEs declared before it. A table named like the CTE itself, or like a later sibling, resolves to the real relation. `WITH RECURSIVE` sees all of them. The first guard counted every CTE of the enclosing WITH (Pedro's blocker).
 - **kforce-prod EXPLAIN (emulated, read-only), page/count:**
 
@@ -67,7 +69,7 @@ Follow-up B / T11 of the 2026-12-17 incident tracker (Claude artifact "Echo back
 - The SQL check needs the password URLs in `~/.pgpass`; scratchpad `run_check.sh` reads them without printing (earlier in the session an awk diagnostic leaked all 5 DB passwords into the transcript; rotation recommended for prod + kforce-prod).
 
 ## Pending
-- Pedro's re-review of #2894 (round 1 fixes pushed `e3d07941`), then merge. Promotion to qa/main follows the usual flow.
+- Pedro's re-review of #2894 (round 1 fixes `e3d07941`, CI fix `f7941b67`), then merge. Promotion to qa/main follows the usual flow.
 - Data: add `GRANT SELECT ON <11 views> TO echo_smart_search` at the end of `recreate_all_views_multitenant.sql`. Tell them qa runs the old unfiltered views, and that their service and echo_chat run the same SQL with the same `set_config` exposure.
 - Separate findings to raise, not in this PR:
   - SECURITY DEFINER `custom_access_token_hook` (kforce-prod), `authorize` and `user_vendor` are executable by anon via `/rest/v1/rpc`. The hook shows a user's `access_role_id` for a given uuid; revoke it from anon, authenticated and PUBLIC.
