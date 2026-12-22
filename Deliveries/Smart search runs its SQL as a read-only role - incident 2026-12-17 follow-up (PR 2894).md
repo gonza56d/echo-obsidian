@@ -1,13 +1,14 @@
 ---
 type: delivery
-status: in-review
+status: merged-dev
 env: both
 delivered:
 tags: [security, bugfix, smart-search, incident-2026-12-17]
 prs:
   - "https://github.com/taller-projects/echo-backend/pull/2894"
 fe_prs: []
-tickets: []
+tickets:
+  - "https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/26239"
 prd: ""
 ---
 
@@ -16,10 +17,10 @@ prd: ""
 Follow-up B / T11 of the 2026-12-17 incident tracker (Claude artifact "Echo backend: vulnerabilidades del 17/12, tareas", not ours). `GET /organizations?smart_search=` pasted the SQL from Data's LLM builder (`taller_echo_smart_search`) into the companies list with an f-string and ran it as `echo_backend`. That role reads every table and the 13 `mv_*` matviews that hold every tenant's smart-search rows, so the cross-tenant hole was live on dev, kforce-dev, prod and kforce-prod. `set_config('request.tenant_id', ...)` also defeated the views' tenant filter. Now the SQL is checked with sqlglot, regenerated, and run by a SECURITY DEFINER function owned by a NOLOGIN role that reads only the 11 views of Data's prompt.
 
 ## Azure / docs
-- No Azure ticket. Tracker: Claude artifact HLjWHQjxHjDi1MYYQvGuGb (task T11 / item B).
+- No Azure ticket for the PR. Data follow-up: Task [26239](https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/26239) (re-GRANT after view recreate). Tracker: Claude artifact HLjWHQjxHjDi1MYYQvGuGb (task T11 / item B).
 
 ## PRs
-- [#2894](https://github.com/taller-projects/echo-backend/pull/2894) → dev — **OPEN** 2026-12-21. Reviewers Leo + Pedro + team; Gisel dropped (not a collaborator).
+- [#2894](https://github.com/taller-projects/echo-backend/pull/2894) → dev — **MERGED** 2026-12-22 `06a8fc2f` (opened 2026-12-21). Reviewers Leo + Pedro + team; Gisel dropped (not a collaborator).
   - Pedro round 1 (on `4cf006d4`): CHANGES REQUESTED, 2 blockers.
     - CTE scope bypass: a CTE's own name or a later sibling's reads the real relation; `WITH pg_proc AS (SELECT … FROM pg_proc)` was a catalog oracle.
     - No kforce-prod EXPLAIN.
@@ -69,8 +70,8 @@ Follow-up B / T11 of the 2026-12-17 incident tracker (Claude artifact "Echo back
 - The SQL check needs the password URLs in `~/.pgpass`; scratchpad `run_check.sh` reads them without printing (earlier in the session an awk diagnostic leaked all 5 DB passwords into the transcript; rotation recommended for prod + kforce-prod).
 
 ## Pending
-- Pedro's re-review of #2894 (round 1 fixes `e3d07941`, CI fix `f7941b67`), then merge. Promotion to qa/main follows the usual flow.
-- Data: add `GRANT SELECT ON <11 views> TO echo_smart_search` at the end of `recreate_all_views_multitenant.sql`. Tell them qa runs the old unfiltered views, and that their service and echo_chat run the same SQL with the same `set_config` exposure.
+- Promotion to qa/main follows the usual flow. Pedro approved `f7941b67` on 2026-12-22; CI green (10,742 passed).
+- Data, Task [26239](https://dev.azure.com/TallerInternTools/Echo%20Core/_workitems/edit/26239) (assigned to me, to hand over): add `GRANT SELECT ON <11 views> TO echo_smart_search` at the end of `recreate_all_views_multitenant.sql`. Tell them qa runs the old unfiltered views, and that their service and echo_chat run the same SQL with the same `set_config` exposure.
 - Separate findings to raise, not in this PR:
   - SECURITY DEFINER `custom_access_token_hook` (kforce-prod), `authorize` and `user_vendor` are executable by anon via `/rest/v1/rpc`. The hook shows a user's `access_role_id` for a given uuid; revoke it from anon, authenticated and PUBLIC.
   - `echo_backend` still reads every `mv_*` directly.
