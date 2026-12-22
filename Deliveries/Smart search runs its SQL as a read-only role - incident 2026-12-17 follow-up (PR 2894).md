@@ -28,7 +28,7 @@ Follow-up B / T11 of the 2026-12-17 incident tracker (Claude artifact "Echo back
     - Plus 5 nits.
   - Fixed in `70f5332d`; merged dev in `dc8b0d22`; migration re-chained in `e3d07941`. Replied inline plus a summary comment; awaiting re-review.
   - 2026-12-22: CI red on `e3d07941` (two xdist workers "crashed"). Fixed in `00a59dc5`; merged dev in `97bf4167`; migration re-chained after `pst8iaz4b1p6` (#2898) in `f7941b67`.
-- Data's repo `taller_echo_smart_search` [16825](https://dev.azure.com/TallerInternTools/Echo%20Core/_git/taller_echo_smart_search/pullrequest/16825) → dev — **OPEN** 2026-12-22, reviewer Rodrigo Ferrer. Re-GRANT block at the end of `recreate_all_views_multitenant.sql` and `patch_recreate_contacts_info_multitenant.sql`, plus a guard test. Real-schema run: 0/11 → 11/11 and 8/11 → 11/11 views granted. Four old one-off open-jobs patches still drop `view_smart_search_companies_open_jobs` without it.
+- Data's repo `taller_echo_smart_search` [16825](https://dev.azure.com/TallerInternTools/Echo%20Core/_git/taller_echo_smart_search/pullrequest/16825) → dev — **MERGED** 2026-12-22 `17adfb57`, Leo APPROVED (nits fixed in `6877c8d8`), Task 26239 Closed. Re-GRANT block in `recreate_all_views_multitenant.sql`, `patch_recreate_contacts_info_multitenant.sql` and `patch_open_job_engagement_class.sql`; four old open-jobs scripts and the two single-tenant ones marked `-- OBSOLETE`; a test checks every `.sql`. Single-tenant views don't filter by tenant: never grant them. PRs to that repo's dev run no CI; its suite has 9 failures on dev.
 
 ## How
 - `app/services/smart_search_sql_guard.py`: `checked_smart_search_sql`, the `AfterValidator` of `SearchSQLResponse.sql_query`. Rules:
@@ -73,7 +73,7 @@ Follow-up B / T11 of the 2026-12-17 incident tracker (Claude artifact "Echo back
 
 ## Pending
 - Promotion to qa/main follows the usual flow. Pedro approved `f7941b67` on 2026-12-22; CI green (10,742 passed).
-- Merge [16825](https://dev.azure.com/TallerInternTools/Echo%20Core/_git/taller_echo_smart_search/pullrequest/16825) (Task 26239, In revision) before anyone recreates the views where `echo_smart_search` exists. Tell Data that qa runs the old unfiltered views, and that their service and echo_chat run the same SQL with the same `set_config` exposure.
+- Data: `dev` → `master` in `taller_echo_smart_search` before views are recreated on prod/kforce-prod with #2894 there. `scripts/recreate_contacts_mvs.py` still builds from the single-tenant file with no tenancy guard (told Rodrigo in the PR thread). Tell Data that qa runs the old unfiltered views, and that their service and echo_chat run the same SQL with the same `set_config` exposure.
 - Separate findings to raise, not in this PR:
   - SECURITY DEFINER `custom_access_token_hook` (kforce-prod), `authorize` and `user_vendor` are executable by anon via `/rest/v1/rpc`. The hook shows a user's `access_role_id` for a given uuid; revoke it from anon, authenticated and PUBLIC.
   - `echo_backend` still reads every `mv_*` directly.
