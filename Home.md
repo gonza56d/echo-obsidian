@@ -12,6 +12,7 @@ Personal vault: one note per delivered feature/bugfix (echo-backend + echo-front
 ---
 
 ## 🚧 In flight (open PRs / gated work)
+- [[Remind the interviewer of an overdue feedback (Task 26249)]] — [#2906](https://github.com/taller-projects/echo-backend/pull/2906) → dev **OPEN** 2026-12-22: `POST /assessments/interviews/{id}/feedback-reminder`, for Meli's placement board (FE #3921)
 - [[Custom fields merge returns the id as the dict on a poisoned pod (PR 2903)]] — [#2903](https://github.com/taller-projects/echo-backend/pull/2903) **squash-MERGED dev `852caf8b` 2026-12-22** (Pedro approved, 3 nits in `6f8f16f3`): `merge_entity_values` runs its UPDATE…RETURNING with `synchronize_session=False`; left: prod release (pod 10.244.63.192 poisoned until then), Loki check needs a Grafana token, no ticket.
 - [[Smart search runs its SQL as a read-only role - incident 2026-12-17 follow-up (PR 2894)]] — [#2894](https://github.com/taller-projects/echo-backend/pull/2894) → **MERGED dev** `06a8fc2f` 2026-12-22 (left: Data's dev → master, kforce-prod EXPLAIN after the main release, then the timeout): smart search SQL checked with sqlglot (regenerated) and run by `echo.smart_search_company_ids` as NOLOGIN `echo_smart_search` (SELECT on the 11 prompt views only), 10 s timeout; migration also merges dev's two heads; Data must re-GRANT in their view-recreate script
 - [[Test dates taken at import break runs that cross 00:00 UTC (PR 2876)]] — [#2876](https://github.com/taller-projects/echo-backend/pull/2876) → dev **OPEN** 2026-12-17: tests take 'today' when they run, not at import (main build 36908 failed 8 tests across 00:00 UTC); reviewers Leo + Pedro, Gisel not a collaborator any more
@@ -137,6 +138,7 @@ Personal vault: one note per delivered feature/bugfix (echo-backend + echo-front
 - Open Jobs residuals (feature itself **SHIPPED**, US Closed): confirm Data-team notification + Pedro-review reply went out, post-deploy wipe sanity check, `ApplicationRepository` vector-value refactor → [[Open Jobs 1-5 matching (US 23640)]]
 
 ## 📌 Recent activity
+- 2026-12-22 — opened #2906, [[Remind the interviewer of an overdue feedback (Task 26249)]]
 - 2026-12-22 — #2904's migration failed on kforce-dev (build 37323), [#2905](https://github.com/taller-projects/echo-backend/pull/2905) OPEN → [[Interviews - 500 for an interviewer without talents (Bug 26240)]]
 - 2026-12-22 — [#2904](https://github.com/taller-projects/echo-backend/pull/2904) **MERGED dev** `c846625d`, Bug 26240 Closed → [[Interviews - 500 for an interviewer without talents (Bug 26240)]]
 - 2026-12-22 — [#2903](https://github.com/taller-projects/echo-backend/pull/2903) **squash-MERGED dev** `852caf8b` after CI green on `6f8f16f3` (user asked to merge once green) → [[Custom fields merge returns the id as the dict on a poisoned pod (PR 2903)]]
