@@ -1,8 +1,8 @@
 ---
 type: delivery
-status: in-review
+status: merged
 env: both
-delivered:
+delivered: 2026-12-22
 tags: [bugfix, custom-fields, sqlalchemy, sentry, reliability]
 prs:
   - "https://github.com/taller-projects/echo-backend/pull/2903"
@@ -20,7 +20,7 @@ prd: ""
 - Mechanics are written down in the Claude memory note `reference_sqlalchemy_orm_update_returning_poisoned_getter` (echo-backend project memory).
 
 ## PRs
-- [#2903](https://github.com/taller-projects/echo-backend/pull/2903) → dev — **OPEN** 2026-12-22, reviewers Leo, Pedro (Gisel's login `giselsoto-taller` is not a repo collaborator: 422). Pedro **APPROVED** `92a24b8` the same morning (verified the mutant himself, checked the other `update().returning()` sites: api_key, outbox are Python-evaluable WHEREs); his 3 nits in `6f8f16f3`: `forget_compiled_statements` listed in the write-tests skill's `db_faults` row, `_compiled_cache` access asserted not None + docstring says it is SQLAlchemy-internal, version/dates trimmed from the repository comment.
+- [#2903](https://github.com/taller-projects/echo-backend/pull/2903) → dev — **squash-MERGED `852caf8b` 2026-12-22 14:35Z** (CI green on `6f8f16f3`, 23 min test job), reviewers Leo, Pedro (Gisel's login `giselsoto-taller` is not a repo collaborator: 422). Pedro **APPROVED** `92a24b8` the same morning (verified the mutant himself, checked the other `update().returning()` sites: api_key, outbox are Python-evaluable WHEREs); his 3 nits in `6f8f16f3`: `forget_compiled_statements` listed in the write-tests skill's `db_faults` row, `_compiled_cache` access asserted not None + docstring says it is SQLAlchemy-internal, version/dates trimmed from the repository comment.
 
 ## How
 - `CustomFieldDefinitionRepository.merge_entity_values` (`app/modules/custom_fields/repository.py`): the ORM `update(entity_model).where(id == previous.c.id).values(...).returning(custom_fields, previous, updates_metadata)` now carries `.execution_options(synchronize_session=False)`. The WHERE compares to a subquery column, so `'auto'` resolved to `'fetch'`, which prepends the PK to RETURNING (`RETURNING talent.id, talent.custom_fields, …`); ORM UPDATEs never set `_result_disable_adapt_to_context`, so on a compiled-cache hit the result metadata maps the requested columns by position and `custom_fields` lands on index 0, the id. The row getter is cached on the compiled statement the first time rows are processed: when that first time is a cache hit (first execution raised at the DB after compile, or two first executions ran concurrently) the wrong getter sticks for the life of the process. Without the PK in RETURNING the positions match on every run.
@@ -38,9 +38,9 @@ prd: ""
 - Sentry truncates the `unhandled_exception_in_request` traceback at 8 KB: the last line (the actual exception) is lost on deep stacks; the issue's `title`/`message` field or Loki has it.
 
 ## Pending
-- Merge to dev once CI is green on `6f8f16f3` (user: squash-merge after green); promote with the next qa/main release (the 12-22 pod may still be poisoned until then: the nightly batch at ~02:00Z will say).
+- Reaches prod with the next qa/main release; until then the 12-22 pod stays poisoned unless it restarts (the nightly TrackerRMS batch ~02:00Z shows it: 9 × `PATCH /internal/talents/{id}` 500 on ECHO-BACKEND-1XJ).
 - Grafana tokens 401 since 2026-12-17: once a new viewer token is in `~/.zshrc`, confirm in Loki whether pod `10.244.63.192` restarted after 13:22Z.
-- Other ORM `update(...).returning(...)` sites were checked on 2026-11-20 (outbox WHERE is Python-evaluable; application dismiss/restore already pass `synchronize_session=False`); re-check if a new one appears.
+- No Azure ticket was created for this bug; add one to the PR body if the team wants it tracked.
 
 ## Related
 - [[Map - Observability & Reliability]] · [[Users is_contact_tracker filter times out on kforce-prod (Task 26194)]] · [[Supabase JWT signing keys and new API keys - incident 2026-12-17 (PR 2870)]]
