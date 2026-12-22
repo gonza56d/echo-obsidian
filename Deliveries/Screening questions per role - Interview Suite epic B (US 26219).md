@@ -111,3 +111,4 @@ Pedro handed me the BE of **Screening questions** (epic B of the Interview Suite
 ## Related
 - Pedro's Interview Suite Foundations + A1: [#2851](https://github.com/taller-projects/echo-backend/pull/2851), [#2852](https://github.com/taller-projects/echo-backend/pull/2852) (no tickets, no vault notes).
 - [[Interview assessment change history (US 22248)]] · [[Assessment creator v4 backend (US 25863)]]
+- [[Interviews - 500 for an interviewer without talents (Bug 26240)]]: the interview 500 found while closing #2869, fix in [#2904](https://github.com/taller-projects/echo-backend/pull/2904).
