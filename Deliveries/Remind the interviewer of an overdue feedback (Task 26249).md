@@ -35,4 +35,4 @@ Meli asked on Slack (DM, 2026-12-22, https://taller-tech.slack.com/archives/D0A6
 ## Pending
 - Not on kforce-dev until [#2905](https://github.com/taller-projects/echo-backend/pull/2905) merges (its parent migration fails there); then qa / main.
 - Confirm the email sweep is on in prod (`EMAIL_NOTIFICATION_SWEEP_ENABLED` + tenant feature `email_notifications`): not checked.
-- FE #3921 also needs `/reporting/placement/summary|actions|positions`, the `placement_board` feature and the `roles.placement_board` permission. No BE ticket found; asked Meli who has it.
+- FE #3921 also needs `/reporting/placement/summary|actions|positions`, the `placement_board` feature and the `roles.placement_board` permission. In review: [#2912](https://github.com/taller-projects/echo-backend/pull/2912) → [[Placement board on the Roles page (PR 2912)]].
