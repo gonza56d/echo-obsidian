@@ -18,7 +18,7 @@ Backend for Meli's placement board ("What needs you today" and "Stuck on"), aske
 
 ## PRs
 - [#2912](https://github.com/taller-projects/echo-backend/pull/2912) → dev **OPEN** 2026-12-23. Reviewers Leo, Pedro and the echo-backend team.
-- Pedro round 1 (on `aa7beb23`): changes requested. Fixed in `c245e26f`: `/positions` now joins `Project` (client visibility), outer join on `Talent`, typed cutoffs, test nits. Re-review pending.
+- Pedro round 1 (on `aa7beb23`): changes requested. Fixed in `c245e26f`: `/positions` now joins `Project` (client visibility), outer join on `Talent`, typed cutoffs, test nits. CI then failed on a random empty talent name in the new RLS test; pinned in `16575cd1`. Re-review pending.
 
 ## Contract
 - `GET /reporting/placement/summary`, `/actions?list=`, `/positions?role_id__in=` (1-100). The full contract is in the PR body.
