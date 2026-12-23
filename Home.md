@@ -12,7 +12,7 @@ Personal vault: one note per delivered feature/bugfix (echo-backend + echo-front
 ---
 
 ## 🚧 In flight (open PRs / gated work)
-- [[Interviewer finder - who can interview for a role (PR 2916)]] — [#2916](https://github.com/taller-projects/echo-backend/pull/2916) → dev **DRAFT** 2026-12-23: ranks who can interview for a role and asks them (FE #3927); left: similarity scale from prod, migration order with #2912 / #2914
+- [[Interviewer finder - who can interview for a role (PR 2916)]] — [#2916](https://github.com/taller-projects/echo-backend/pull/2916) → dev **DRAFT** 2026-12-23: ranks who can interview for a role and asks them (FE #3927); left: time the endpoint, migration order with #2912 / #2914
 - [[Placement board on the Roles page (PR 2912)]] — [#2912](https://github.com/taller-projects/echo-backend/pull/2912) → dev **OPEN** 2026-12-23: `/reporting/placement/summary`, `/actions`, `/positions` for Meli's board (FE #3921)
 - [[Remind the interviewer of an overdue feedback (Task 26249)]] — [#2906](https://github.com/taller-projects/echo-backend/pull/2906) **MERGED dev** `e61f0f9d` 2026-12-22 (left: kforce-dev waits for #2905, qa / main, email sweep on in prod?): `POST /assessments/interviews/{id}/feedback-reminder`, for Meli's placement board (FE #3921)
 - [[Custom fields merge returns the id as the dict on a poisoned pod (PR 2903)]] — [#2903](https://github.com/taller-projects/echo-backend/pull/2903) **squash-MERGED dev `852caf8b` 2026-12-22** (Pedro approved, 3 nits in `6f8f16f3`): `merge_entity_values` runs its UPDATE…RETURNING with `synchronize_session=False`; left: prod release (pod 10.244.63.192 poisoned until then), Loki check needs a Grafana token, no ticket.

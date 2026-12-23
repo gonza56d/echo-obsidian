@@ -36,13 +36,14 @@ Backend of the Interview Suite's interviewer finder (epic G, board task #7). No 
 - Placed people match by email, or by full name when only one interviewer has it. Only `Filled` seats exclude.
 - `feedback` is null until `reporting.interviewers` exists.
 
+- `SIMILARITY_FLOOR = 0.8`, from prod's 347 interviewed roles (2026-12-23): no shared skill = median cosine 0.73, p95 0.84; half or more shared = about 0.95.
+
 ## Gotchas
 - The FE used to store score 0 for questions nobody asked: a bare 0 is not evidence.
 - `func.jsonb_path_query(...).column_valued()` can't be an ORM join target: unnest in a subquery.
 
 ## Pending
-- Set `SIMILARITY_FLOOR` (0.5, a guess) from prod's cosines; prod refused this machine's IP.
-- Measure the response time on real data.
+- Time the endpoint itself. Equivalents of its two heaviest queries took ~380 ms and ~17 ms on prod (2026-12-23, no RLS).
 - Re-parent the migration if [#2912](https://github.com/taller-projects/echo-backend/pull/2912) or [#2914](https://github.com/taller-projects/echo-backend/pull/2914) merges first.
 - Migration downgrade not exercised. Enable the feature for Taller.
 
