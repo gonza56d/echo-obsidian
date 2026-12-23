@@ -18,6 +18,7 @@ Backend of the Interview Suite's interviewer finder (epic G, board task #7). No 
 
 ## PRs
 - [#2916](https://github.com/taller-projects/echo-backend/pull/2916) → dev **OPEN** 2026-12-23, branch `interview-g/interviewer-finder`. Reviewers Leo and Pedro (Gisel is not a repo collaborator, GitHub refuses the request).
+- Pedro round 1 (on `2aa2c2e3`): changes requested. Fixed: composite FKs to `user`, POST checks client visibility, shared vendor guard, nits. Re-review pending.
 - Frontend: [#3927](https://github.com/taller-projects/echo-frontend/pull/3927).
 
 ## Contract
@@ -44,8 +45,10 @@ Backend of the Interview Suite's interviewer finder (epic G, board task #7). No 
 
 - `TalentFactory` can give a talent an empty name: pin it before asserting the name is absent from a text (CI failed on it).
 
+- `repo.commit()` doesn't map an FK violation of a Core insert, which fails on execute: decorate the method with `handle_commit_errors`.
+
 ## Pending
-- Time the endpoint itself. Equivalents of its two heaviest queries took ~380 ms and ~17 ms on prod (2026-12-23, no RLS).
+- Time the endpoint itself. Its queries under RLS on prod take ~400 ms in total (`asked_skills` 265 ms; `authorize()` runs per interview row).
 - Re-parent the migration if [#2914](https://github.com/taller-projects/echo-backend/pull/2914) merges first.
 - Migration downgrade not exercised. Enable the feature for Taller.
 
