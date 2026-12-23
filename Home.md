@@ -139,6 +139,7 @@ Personal vault: one note per delivered feature/bugfix (echo-backend + echo-front
 - Open Jobs residuals (feature itself **SHIPPED**, US Closed): confirm Data-team notification + Pedro-review reply went out, post-deploy wipe sanity check, `ApplicationRepository` vector-value refactor → [[Open Jobs 1-5 matching (US 23640)]]
 
 ## 📌 Recent activity
+- 2026-12-23 — #2912: Pedro's blocker (client visibility on `/positions`) and nits fixed in `c245e26f` → [[Placement board on the Roles page (PR 2912)]]
 - 2026-12-23 — [#2912](https://github.com/taller-projects/echo-backend/pull/2912) opened → [[Placement board on the Roles page (PR 2912)]]
 - 2026-12-22 — #2906 opened and **MERGED dev**, Task 26249 Closed, [[Remind the interviewer of an overdue feedback (Task 26249)]]
 - 2026-12-22 — #2904's migration failed on kforce-dev (build 37323), [#2905](https://github.com/taller-projects/echo-backend/pull/2905) OPEN → [[Interviews - 500 for an interviewer without talents (Bug 26240)]]

@@ -18,6 +18,7 @@ Backend for Meli's placement board ("What needs you today" and "Stuck on"), aske
 
 ## PRs
 - [#2912](https://github.com/taller-projects/echo-backend/pull/2912) → dev **OPEN** 2026-12-23. Reviewers Leo, Pedro and the echo-backend team.
+- Pedro round 1 (on `aa7beb23`): changes requested. Fixed in `c245e26f`: `/positions` now joins `Project` (client visibility), outer join on `Talent`, typed cutoffs, test nits. Re-review pending.
 
 ## Contract
 - `GET /reporting/placement/summary`, `/actions?list=`, `/positions?role_id__in=` (1-100). The full contract is in the PR body.
@@ -33,6 +34,9 @@ Backend for Meli's placement board ("What needs you today" and "Stuck on"), aske
 - Thresholds are constants, no tenant config in v1. No placement manager has confirmed them.
 - A role that is not open answers `stuck: null`; every seat filled answers `on_track`.
 - `paginate(..., unique=False)`: the rows carry JSONB, which has no hash.
+
+## Gotchas
+- `role` has no RLS: any query on it must join `Project` to respect `visible_organizations` (`RoleRepository._scoped`). Prove it with `enforced_rls`; the suite is superuser otherwise.
 
 ## Pending
 - Review and merge; show Meli the contract.
