@@ -17,7 +17,7 @@ prd:
 Backend of the Interview Suite's interviewer finder (epic G, board task #7). No Azure ticket.
 
 ## PRs
-- [#2916](https://github.com/taller-projects/echo-backend/pull/2916) → dev **DRAFT** 2026-12-23, branch `interview-g/interviewer-finder`. Reviewers Leo, Pedro, Gisel.
+- [#2916](https://github.com/taller-projects/echo-backend/pull/2916) → dev **DRAFT** 2026-12-23, branch `interview-g/interviewer-finder`. Reviewers Leo and Pedro (Gisel is not a repo collaborator, GitHub refuses the request).
 - Frontend: [#3927](https://github.com/taller-projects/echo-frontend/pull/3927).
 
 ## Contract
